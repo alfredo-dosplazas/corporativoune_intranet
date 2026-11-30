@@ -80,17 +80,44 @@ class InvitadoResource(resources.ModelResource):
         attribute='evento',
         widget=ForeignKeyWidget(Evento, field='slug')
     )
+    categoria = fields.Field(
+        column_name='categoria',
+        attribute='categoria',
+        widget=CategoriaPorEventoWidget(CategoriaRegalo, field='nombre')
+    )
 
     class Meta:
         model = Invitado
-        fields = ('id', 'evento', 'primer_nombre', 'segundo_nombre', 'primer_apellido', 'segundo_apellido', 'grupo',
-                  'observaciones')
+        fields = (
+            'id',
+            'evento',
+            'primer_nombre',
+            'segundo_nombre',
+            'primer_apellido',
+            'segundo_apellido',
+            'grupo',
+            'observaciones',
+            'categoria',
+        )
         export_order = fields
-        import_id_fields = ('primer_nombre', 'segundo_nombre', 'primer_apellido', 'segundo_apellido')
+        # Solo campos presentes en el archivo (no incluir 'evento' ni 'id')
+        import_id_fields = (
+            'primer_nombre',
+            'segundo_nombre',
+            'primer_apellido',
+            'segundo_apellido',
+        )
 
     def __init__(self, evento=None, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.evento = evento
+        self.fields['categoria'].widget.evento = evento
+
+    def init_instance(self, row=None):
+        instance = super().init_instance(row)
+        if self.evento:
+            instance.evento = self.evento
+        return instance
 
     def before_import_row(self, row, **kwargs):
         if self.evento:

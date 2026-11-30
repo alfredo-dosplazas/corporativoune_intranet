@@ -10,7 +10,7 @@ from apps.rrhh.models.areas import Area
 class AreaForm(forms.ModelForm):
     class Meta:
         model = Area
-        fields = ['nombre', 'empresa']
+        fields = ['nombre', 'nombre_noi', 'empresa']
 
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop("user", None)
@@ -27,6 +27,7 @@ class AreaForm(forms.ModelForm):
         self.helper.layout = Layout(
             Row(
                 Column('nombre'),
+                Column('nombre_noi'),
                 Column('empresa'),
             ),
         )

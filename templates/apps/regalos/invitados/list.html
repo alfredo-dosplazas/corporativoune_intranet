@@ -65,7 +65,7 @@
                     <ul tabindex="0"
                         class="dropdown-content menu menu-xs bg-base-100 rounded-md border border-base-200 shadow-lg w-36 z-50 p-1">
                         <li>
-                            <a href="{% url 'regalos:import_invitados' evento.slug %}">
+                            <a href="{% url 'regalos:import__invitados' evento.slug %}">
                                 <span class="icon-[ant-design--upload-outlined]"></span> Importar
                             </a>
                         </li>
@@ -75,7 +75,7 @@
                             </a>
                         </li>
                         <li>
-                            <a href="{% url 'regalos:invitados_pdf' evento.slug %}" target="_blank"
+                            <a href="{% url 'regalos:invitados__pdf' evento.slug %}" target="_blank"
                                class="flex items-center gap-1.5 py-1 text-xs">
                                 <span class="icon-[tabler--id] text-xs text-info shrink-0"></span>
                                 <span>Imprimir Gafete QR</span>

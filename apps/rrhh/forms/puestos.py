@@ -10,7 +10,7 @@ from apps.rrhh.models.puestos import Puesto
 class PuestoForm(forms.ModelForm):
     class Meta:
         model = Puesto
-        fields = '__all__'
+        fields = ['nombre', 'nombre_noi', 'empresa']
 
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop("user", None)
@@ -29,6 +29,7 @@ class PuestoForm(forms.ModelForm):
         self.helper.layout = Layout(
             Row(
                 Column('nombre'),
+                Column('nombre_noi'),
                 Column('empresa'),
             ),
         )

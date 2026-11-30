@@ -46,6 +46,10 @@ class Invitado(models.Model):
     asistio = models.BooleanField(default=False)
 
     @property
+    def iniciales(self):
+        return (self.primer_nombre[:1] + self.primer_apellido[:1]).upper()
+
+    @property
     def nombre_completo(self):
         return " ".join(
             filter(

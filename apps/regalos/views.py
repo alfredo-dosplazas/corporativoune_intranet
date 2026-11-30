@@ -2,6 +2,7 @@ import base64
 import json
 import os
 import random
+import uuid
 from io import BytesIO
 from typing import Any
 
@@ -12,10 +13,13 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.db import transaction
+from django.db.models import NOT_PROVIDED
 from django.http import JsonResponse, HttpRequest, Http404
 from django.shortcuts import render, get_object_or_404, redirect
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.core.cache import cache
 from django.utils import timezone
 from django.views import View
@@ -35,6 +39,7 @@ from apps.core.mixins.title import PageTitleMixin
 from apps.codigos_qr.utils import generar_qr_base64
 from apps.regalos.forms import RegaloForm, EventoForm, InvitadoForm, ImportarRegalosForm, \
     ImportarInvitadoForm
+from apps.regalos.helpers import generar_paleta_pastel_impresion
 from apps.regalos.inlines import CategoriaRegaloInline
 from apps.regalos.mixins import SedePermissionMixin
 from apps.regalos.models import Regalo, Evento, Invitado, CorridaSorteo
@@ -515,11 +520,17 @@ class RegaloPDFView(
         items = []
         for r in regalos:
             cat = r.categoria
+            raw_color = cat.color if cat and cat.color else None
+            paleta = generar_paleta_pastel_impresion(raw_color, default_hex='#2563eb')
+
             items.append({
                 'numero': f"{r.numero:03d}",
                 'codigo_corto': (r.codigo_qr or '')[:8],
                 'categoria_nombre': cat.nombre if cat else 'Boleto',
-                'color': (cat.color if cat and cat.color else '#2563eb'),
+                'color': paleta['bg'],
+                'border_color': paleta['border'],
+                'text_color': paleta['text'],
+                'subtext_color': paleta['subtext'],
                 'qr_b64': generar_qr_rapido_base64(r.codigo_qr),
             })
 
@@ -1421,47 +1432,177 @@ class InvitadoImportView(
     SedePermissionMixin,
     PageTitleMixin,
     BreadcrumbsMixin,
-    FormView
+    View
 ):
     permission_required = 'regalos.add_invitado'
     template_name = 'apps/regalos/invitados/import.html'
     form_class = ImportarInvitadoForm
-    page_title = 'Importar Regalos'
+    page_title = 'Importar Invitados'
+
+    def get_success_url(self) -> str:
+        return reverse('regalos:invitados__list', args=[self.evento.slug])
+
+    def get_import_url(self) -> str:
+        return reverse('regalos:invitados__import', args=[self.evento.slug])
 
     def dispatch(self, request, *args, **kwargs):
         self.evento = get_object_or_404(Evento, slug=self.kwargs['evento_slug'])
         return super().dispatch(request, *args, **kwargs)
 
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['evento'] = self.evento
+    def get_campos_importacion(self):
+        resource = InvitadoResource(evento=self.evento)
+        campos_automaticos = {'id', 'evento'}
+
+        campos_archivo = []
+        automaticos = []
+
+        for field in resource.get_fields():
+            col_name = field.column_name
+            if col_name in campos_automaticos:
+                automaticos.append(col_name)
+                continue
+
+            opcional = False
+            try:
+                model_field = Invitado._meta.get_field(field.attribute or col_name)
+                opcional = bool(
+                    model_field.blank
+                    or model_field.null
+                    or model_field.default is not NOT_PROVIDED
+                )
+            except Exception:
+                opcional = True
+
+            campos_archivo.append({
+                'nombre': col_name,
+                'opcional': opcional,
+            })
+
+        return {
+            'columnas': campos_archivo,
+            'automaticos': automaticos,
+        }
+
+    def _build_context(self, form=None, **extra):
+        info_campos = self.get_campos_importacion()
+        context = {
+            'form': form or self.form_class(),
+            'evento': self.evento,
+            'campos_importacion': info_campos['columnas'],
+            'campos_automaticos': info_campos['automaticos'],
+        }
+        context.update(extra)
         return context
 
-    def form_valid(self, form):
+    def _cargar_dataset(self, raw_bytes: bytes, filename: str) -> Dataset:
+        ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'xlsx'
+        return Dataset().load(raw_bytes, format=ext)
+
+    def _safe_delete(self, path: str | None):
+        if path and default_storage.exists(path):
+            default_storage.delete(path)
+
+    def get(self, request, *args, **kwargs):
+        return render(self.request, self.template_name, self._build_context())
+
+    def post(self, request, *args, **kwargs):
+        confirmar = request.POST.get('confirmar') == '1'
+        cancelar = request.POST.get('cancelar') == '1'
+        tmp_path = request.POST.get('tmp_file_path')
+
+        # Cancelar preview y limpiar temporal
+        if cancelar:
+            self._safe_delete(tmp_path)
+            messages.info(request, 'Previsualización cancelada.')
+            return redirect(self.get_import_url())
+
+        # PASO 2: Confirmar e importar definitivamente el archivo previamente validado
+        if confirmar and tmp_path:
+            if not default_storage.exists(tmp_path):
+                messages.error(request, 'El archivo temporal expiró. Súbelo nuevamente.')
+                return redirect(self.get_import_url())
+
+            try:
+                with default_storage.open(tmp_path, 'rb') as f:
+                    raw_bytes = f.read()
+                dataset = self._cargar_dataset(raw_bytes, os.path.basename(tmp_path))
+                resource = InvitadoResource(evento=self.evento)
+                result = resource.import_data(dataset, dry_run=False, raise_errors=False)
+            except Exception as e:
+                self._safe_delete(tmp_path)
+                messages.error(request, f'Error al importar el archivo: {e}')
+                return redirect(self.get_import_url())
+
+            self._safe_delete(tmp_path)
+
+            if result.has_errors() or result.has_validation_errors():
+                messages.error(
+                    request,
+                    f"Hubo errores al importar para '{self.evento.nombre}'. Revisa el detalle."
+                )
+                return render(
+                    request,
+                    self.template_name,
+                    self._build_context(result=result)
+                )
+
+            total_importados = result.totals.get('new', 0) + result.totals.get('update', 0)
+            messages.success(
+                request,
+                f"¡Se importaron {total_importados} invitados "
+                f"({result.totals.get('new', 0)} nuevos, {result.totals.get('update', 0)} actualizados) "
+                f"para el evento '{self.evento.nombre}'!"
+            )
+            return redirect(self.get_success_url())
+
+        # PASO 1: Validar formulario, ejecutar dry_run=True y generar preview
+        form = self.form_class(request.POST, request.FILES)
+        if not form.is_valid():
+            return render(
+                request,
+                self.template_name,
+                self._build_context(form=form)
+            )
+
         archivo = form.cleaned_data['archivo']
+        raw_bytes = archivo.read()
 
         try:
-            # Leer el archivo con Tablib (soporta xlsx, xls, csv)
-            imported_data = Dataset().load(archivo.read(), format=archivo.name.split('.')[-1])
-
-            # Instanciar el Resource pasando el evento actual
-            resource = InvitadoResource(evento=self.evento)
-
-            # Ejecutar importación real
-            result = resource.import_data(imported_data, dry_run=False, raise_errors=True)
-
-            if result.has_errors():
-                messages.error(self.request, "Hubo errores al importar algunos registros del archivo.")
-            else:
-                total_importados = result.totals.get('new', 0) + result.totals.get('update', 0)
-                messages.success(self.request,
-                                 f"¡Se importaron {total_importados} invitados correctamente para el evento '{self.evento.nombre}'!")
-
+            dataset = self._cargar_dataset(raw_bytes, archivo.name)
         except Exception as e:
-            messages.error(self.request, f"Error al procesar el archivo: {e}")
-            return self.form_invalid(form)
+            messages.error(request, f'No se pudo leer el archivo: {e}')
+            return render(
+                request,
+                self.template_name,
+                self._build_context(form=form)
+            )
 
-        return redirect(reverse('regalos:invitados__list', args=[self.evento.slug]))
+        # Limpia cualquier temporal anterior si el usuario reenvió el formulario
+        self._safe_delete(tmp_path)
+
+        resource = InvitadoResource(evento=self.evento)
+        result = resource.import_data(dataset, dry_run=True, raise_errors=False)
+
+        ext = archivo.name.rsplit('.', 1)[-1].lower() if '.' in archivo.name else 'xlsx'
+        saved_path = default_storage.save(
+            f"tmp_imports/invitados_{self.evento.pk}_{uuid.uuid4().hex}.{ext}",
+            ContentFile(raw_bytes)
+        )
+        headers = list(dataset.headers) if dataset.headers else [
+            c['nombre'] for c in self.get_campos_importacion()['columnas']
+        ]
+
+        return render(
+            request,
+            self.template_name,
+            self._build_context(
+                form=form,
+                result=result,
+                headers=headers,
+                tmp_file_path=saved_path,
+                preview_mode=True,
+            )
+        )
 
     def get_breadcrumbs(self):
         return [
@@ -1483,6 +1624,12 @@ class InvitadoPDFView(
     pdf_attachment = False
     template_name = 'apps/regalos/invitados/pdf.html'
 
+    card_width_mm = 90
+    card_height_mm = 50
+    qr_size_mm = 24
+    cols_per_page = 3
+    rows_per_page = 3
+
     def dispatch(self, request, *args, **kwargs):
         self.evento = get_object_or_404(Evento, slug=self.kwargs['evento_slug'])
         return super().dispatch(request, *args, **kwargs)
@@ -1500,21 +1647,56 @@ class InvitadoPDFView(
 
         return queryset
 
+    def _build_grid_pages(self, items):
+        per_page = self.cols_per_page * self.rows_per_page
+        pages = []
+
+        for page_start in range(0, len(items), per_page):
+            page_items = items[page_start:page_start + per_page]
+            rows = []
+            for row_start in range(0, len(page_items), self.cols_per_page):
+                rows.append(page_items[row_start:row_start + self.cols_per_page])
+            pages.append(rows)
+
+        return pages
+
+    def _get_invitado_color(self, invitado):
+        categoria = getattr(invitado, 'categoria', None)
+        if categoria and getattr(categoria, 'color', None):
+            return categoria.color
+        return '#0284c7'
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         invitados = self.get_queryset()
 
         items = []
         for invitado in invitados:
+            categoria = getattr(invitado, 'categoria', None)
+            categoria_nombre = (
+                    getattr(categoria, 'nombre', None)
+                    or (str(categoria) if categoria else '')
+            )
+            raw_color = getattr(categoria, 'color', None) if categoria else None
+            paleta = generar_paleta_pastel_impresion(raw_color, default_hex='#0284c7')
+
             items.append({
                 'invitado': invitado,
-                'qr_code_base64': generar_qr_base64(invitado.codigo_qr)
-                # O el string/URL que quieras que lea el escáner
+                'categoria_nombre': categoria_nombre,
+                'color': paleta['bg'],
+                'border_color': paleta['border'],
+                'text_color': paleta['text'],
+                'subtext_color': paleta['subtext'],
+                'qr_code_base64': generar_qr_base64(invitado.codigo_qr),
             })
 
         context['evento'] = self.evento
         context['items'] = items
+        context['grid_pages'] = self._build_grid_pages(items)
         context['es_individual'] = len(items) == 1
+        context['card_width_mm'] = self.card_width_mm
+        context['card_height_mm'] = self.card_height_mm
+        context['qr_size_mm'] = self.qr_size_mm
         return context
 
     def get_pdf_filename(self):

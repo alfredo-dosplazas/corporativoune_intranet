@@ -1,6 +1,6 @@
 import calendar
 import logging
-from datetime import datetime, timedelta, date
+from datetime import date, datetime
 
 from django.db import connections
 
@@ -75,50 +75,122 @@ def obtener_total_trabajadores(db_alias, tabla_activa, num_empresa, search_query
         return int(count_val)
 
 
-def obtener_recibos_empleado(cursor, tabla_recibos, cve, fecha_min, fecha_max):
+def _resolver_tabla_mn_para_fecha(cursor, fecha_nomina, num_empresa):
     """
-    Consulta directa utilizando TRIM en Firebird para ignorar los espacios
-    con los que Aspel rellena las claves de los trabajadores.
+    Busca la tabla MN<DDMMAA><NUM_EMPRESA> coincidente con la fecha del recibo
+    para validar movimientos de VACACIONES.
+    """
+    if not fecha_nomina:
+        return None
+
+    fecha_obj = fecha_nomina.date() if isinstance(fecha_nomina, datetime) else fecha_nomina
+    candidata = f"MN{fecha_obj.strftime('%d%m%y')}{str(num_empresa).strip()}".upper()
+
+    cursor.execute(
+        """
+        SELECT FIRST 1 TRIM(rdb$relation_name)
+        FROM rdb$relations
+        WHERE rdb$system_flag = 0
+          AND TRIM(UPPER(rdb$relation_name)) = %s
+        """,
+        [candidata],
+    )
+    row = cursor.fetchone()
+    return row[0].strip() if row and row[0] else None
+
+
+def obtener_recibos_empleado(cursor, tabla_recibos, cve, fecha_min, fecha_max, num_empresa=None):
+    """
+    Obtiene los recibos semanales vigentes del trabajador (7 <= D_TRABAJADOS < 8, sin cancelar
+    y sin vacaciones activas con importe en MN) ordenados cronológicamente (ASC).
     """
     sql = f"""
-        SELECT NETO_PAGADO, F_NOMINA
-        FROM {tabla_recibos}
-        WHERE TRIM(CVE_TRAB) = TRIM(%s) 
-          AND F_NOMINA BETWEEN %s AND %s
-        ORDER BY F_NOMINA ASC
+        SELECT r.NETO_PAGADO, r.F_NOMINA, r.D_TRABAJADOS
+        FROM {tabla_recibos} r
+        WHERE TRIM(r.CVE_TRAB) = TRIM(%s)
+          AND r.F_NOMINA BETWEEN %s AND %s
+          AND (r.F_CANCELACION = TIMESTAMP '1899-12-30 00:00:00' OR r.F_CANCELACION IS NULL)
+          AND r.D_TRABAJADOS >= 7
+          AND r.D_TRABAJADOS < 8
+        ORDER BY r.F_NOMINA ASC
     """
 
     cve_limpia = str(cve).strip()
-    params = [cve_limpia, fecha_min, fecha_max]
-
-    cursor.execute(sql, params)
+    cursor.execute(sql, [cve_limpia, fecha_min, fecha_max])
     rows = cursor.fetchall()
 
-    # Fallback por si la clave en la tabla de recibos es de tipo numérico puro
     if not rows and cve_limpia.isdigit():
         sql_num = f"""
-            SELECT NETO_PAGADO, F_NOMINA
-            FROM {tabla_recibos}
-            WHERE CVE_TRAB = %s 
-              AND F_NOMINA BETWEEN %s AND %s
-            ORDER BY F_NOMINA ASC
+            SELECT r.NETO_PAGADO, r.F_NOMINA, r.D_TRABAJADOS
+            FROM {tabla_recibos} r
+            WHERE r.CVE_TRAB = %s
+              AND r.F_NOMINA BETWEEN %s AND %s
+              AND (r.F_CANCELACION = TIMESTAMP '1899-12-30 00:00:00' OR r.F_CANCELACION IS NULL)
+              AND r.D_TRABAJADOS >= 7
+              AND r.D_TRABAJADOS < 8
+            ORDER BY r.F_NOMINA ASC
         """
         cursor.execute(sql_num, [int(cve_limpia), fecha_min, fecha_max])
         rows = cursor.fetchall()
 
     recibos = []
-    for r_neto, r_fnomina in rows:
-        recibos.append({
-            'neto': float(r_neto) if r_neto is not None else 0.0,
-            'f_nomina': r_fnomina
-        })
+    cache_mn = {}
+
+    for r_neto, r_fnomina, r_dias in rows:
+        excluye_vacaciones = False
+        if num_empresa and r_fnomina:
+            f_key = r_fnomina.date() if isinstance(r_fnomina, datetime) else r_fnomina
+            if f_key not in cache_mn:
+                cache_mn[f_key] = _resolver_tabla_mn_para_fecha(cursor, f_key, num_empresa)
+
+            tabla_mn = cache_mn[f_key]
+            if tabla_mn:
+                tabla_pd = f"PD{str(num_empresa).strip()}"
+                sql_vac = f"""
+                    SELECT FIRST 1 1
+                    FROM {tabla_mn} mn_v
+                    INNER JOIN {tabla_pd} pd_v
+                        ON pd_v.PER_O_DED = mn_v.PER_O_DED
+                       AND pd_v.NUM_PERDED = mn_v.NUM_PERDED
+                    WHERE TRIM(mn_v.CLAVE_TRAB) = TRIM(%s)
+                      AND pd_v.STATUS = 'A'
+                      AND UPPER(TRIM(pd_v.NOMBRE)) LIKE 'VACACIONES%%'
+                      AND TRIM(COALESCE(mn_v.FORMULA, '')) NOT IN ('', '0', '0.00')
+                """
+                try:
+                    cursor.execute(sql_vac, [cve_limpia])
+                    excluye_vacaciones = cursor.fetchone() is not None
+                except Exception as exc:
+                    logger.warning("No se pudo validar vacaciones en %s: %s", tabla_mn, exc)
+
+        if not excluye_vacaciones:
+            recibos.append({
+                'neto': float(r_neto) if r_neto is not None else 0.0,
+                'f_nomina': r_fnomina,
+                'd_trabajados': float(r_dias) if r_dias is not None else 0.0,
+            })
 
     return recibos
 
 
+def _extraer_ultimo_salario_semanal_neto(lista_recibos):
+    """
+    Retorna el neto del último recibo semanal válido (ordenado cronológicamente).
+    Si no hay recibos en el rango, retorna 0.0.
+    """
+    if not lista_recibos:
+        return 0.0
+    recibos_ordenados = sorted(
+        lista_recibos,
+        key=lambda r: r.get('f_nomina') or datetime.min,
+    )
+    ultimo = recibos_ordenados[-1]
+    return float(ultimo.get('neto') or 0.0)
+
+
 def obtener_pagina_trabajadores(db_alias, tabla_activa, num_empresa, limit=15, offset=0, search_query=None,
                                 status_filter=None, sort_by=None, fecha_inicio=None, fecha_fin=None):
-    """Obtiene la página de registros y carga TODOS los recibos del empleado en el rango de fechas"""
+    """Obtiene la página de registros, recibos semanales válidos y el último salario semanal neto."""
     join_clause, where_clause, order_clause, params = _construir_filtros_sql(
         tabla_activa, num_empresa, search_query=search_query, status_filter=status_filter, sort_by=sort_by
     )
@@ -149,7 +221,6 @@ def obtener_pagina_trabajadores(db_alias, tabla_activa, num_empresa, limit=15, o
         if not rows:
             return []
 
-        # Determinar tabla de recibos según el año del rango de fechas
         sufijo_anio = str(fecha_fin.year)[2:] if fecha_fin else "26"
         tabla_recibos = f"RECIBOSNOI{sufijo_anio}{num_empresa}"
 
@@ -169,14 +240,22 @@ def obtener_pagina_trabajadores(db_alias, tabla_activa, num_empresa, limit=15, o
             salario_mensual_bruto = round(sal_diario * 30.44, 2)
             cve_str = str(raw.get('clave', '')).strip()
 
-            # Consulta directa y limpia de los recibos de este trabajador
             lista_recibos = []
             if fecha_inicio and fecha_fin:
                 try:
-                    lista_recibos = obtener_recibos_empleado(cursor, tabla_recibos, cve_str, fecha_inicio, fecha_fin)
+                    lista_recibos = obtener_recibos_empleado(
+                        cursor,
+                        tabla_recibos,
+                        cve_str,
+                        fecha_inicio,
+                        fecha_fin,
+                        num_empresa=num_empresa,
+                    )
                 except Exception as e:
-                    print(f'Error al obtener recibos del empleado: {e}')
-                    pass
+                    logger.exception("Error al obtener recibos del empleado %s: %s", cve_str, e)
+
+            ultimo_salario_semanal_neto = _extraer_ultimo_salario_semanal_neto(lista_recibos)
+            ultimo_recibo = lista_recibos[-1] if lista_recibos else None
 
             items.append({
                 'clave': cve_str,
@@ -189,6 +268,8 @@ def obtener_pagina_trabajadores(db_alias, tabla_activa, num_empresa, limit=15, o
                 'salario_mensual_bruto': salario_mensual_bruto,
                 'lista_recibos': lista_recibos,
                 'total_neto': sum(r['neto'] for r in lista_recibos),
+                'ultimo_salario_semanal_neto': ultimo_salario_semanal_neto,
+                'fecha_ultimo_salario_semanal': ultimo_recibo.get('f_nomina') if ultimo_recibo else None,
             })
 
     return items
@@ -197,7 +278,8 @@ def obtener_pagina_trabajadores(db_alias, tabla_activa, num_empresa, limit=15, o
 def obtener_todos_trabajadores_para_exportar(db_alias, tabla_activa, num_empresa, search_query=None,
                                              status_filter=None, fecha_inicio=None, fecha_fin=None):
     """
-    Obtiene TODOS los trabajadores con la lista completa de netos pagados para el reporte de Excel.
+    Obtiene TODOS los trabajadores con la lista completa de netos pagados y el último salario
+    semanal neto para el reporte de Excel.
     """
     join_clause, where_clause, order_clause, params = _construir_filtros_sql(
         tabla_activa, num_empresa, search_query=search_query, status_filter=status_filter, sort_by="clave"
@@ -251,10 +333,16 @@ def obtener_todos_trabajadores_para_exportar(db_alias, tabla_activa, num_empresa
             lista_recibos = []
             if fecha_inicio and fecha_fin:
                 try:
-                    lista_recibos = obtener_recibos_empleado(cursor, tabla_recibos, cve_str, fecha_inicio, fecha_fin)
+                    lista_recibos = obtener_recibos_empleado(
+                        cursor,
+                        tabla_recibos,
+                        cve_str,
+                        fecha_inicio,
+                        fecha_fin,
+                        num_empresa=num_empresa,
+                    )
                 except Exception as e:
-                    print(f'Error al obtener recibos del empleado: {e}')
-                    pass
+                    logger.exception("Error al obtener recibos para exportar del empleado %s: %s", cve_str, e)
 
             raw_status = str(raw.get('status', '')).strip().upper()
             mapa_estatus = {
@@ -264,13 +352,8 @@ def obtener_todos_trabajadores_para_exportar(db_alias, tabla_activa, num_empresa
             }
             estatus_str = mapa_estatus.get(raw_status, raw_status or 'DESCONOCIDO')
 
-            netos_detalle = []
-            for r in lista_recibos:
-                f_str = r['f_nomina'].strftime('%d/%m/%Y') if r.get('f_nomina') else ''
-                netos_detalle.append(f"${r['neto']:,.2f} ({f_str})")
-
-            recibos_texto = ", ".join(netos_detalle) if netos_detalle else "Sin recibos"
             total_neto = sum(r['neto'] for r in lista_recibos)
+            ultimo_salario_semanal_neto = _extraer_ultimo_salario_semanal_neto(lista_recibos)
 
             trabajadores.append({
                 "num_trab": cve_str,
@@ -281,6 +364,7 @@ def obtener_todos_trabajadores_para_exportar(db_alias, tabla_activa, num_empresa
                 "salario_diario": sal_diario,
                 "salario_mensual_bruto": salario_mensual_bruto,
                 "salario_libre_semanal": total_neto,
+                "ultimo_salario_semanal_neto": ultimo_salario_semanal_neto,
                 "recibos_detalle": lista_recibos,
                 "estatus": estatus_str,
             })
@@ -391,6 +475,7 @@ def listar_periodos_disponibles(empresa_obj, db_alias):
     periodos.sort(key=lambda x: x['fecha'], reverse=True)
     return periodos
 
+
 def _normalizar_depto(valor: str | None) -> str:
     if not valor:
         return ""
@@ -408,7 +493,6 @@ def obtener_departamentos_noi_con_mapeo(empresa_noi: EmpresaNOI, buscar: str | N
         .order_by("departamento_noi")
     )
 
-    # Indexar mapeos por nombre/clave normalizado
     mapa_por_clave_norm = {}
     for m in mapeos_qs:
         norm = _normalizar_depto(m.departamento_noi)
@@ -441,7 +525,6 @@ def obtener_departamentos_noi_con_mapeo(empresa_noi: EmpresaNOI, buscar: str | N
             clave = str(raw.get("clave") or "").strip()
             nombre = " ".join(str(raw.get("nombre") or "").strip().split())
 
-            # Buscar mapeo por nombre normalizado o por clave normalizada
             mapeo = (
                 mapa_por_clave_norm.get(_normalizar_depto(nombre))
                 or mapa_por_clave_norm.get(_normalizar_depto(clave))

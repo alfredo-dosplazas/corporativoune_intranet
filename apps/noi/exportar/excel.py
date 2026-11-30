@@ -1,6 +1,7 @@
-import openpyxl
 from io import BytesIO
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+
+import openpyxl
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 
@@ -28,21 +29,30 @@ def generar_reporte_empleados_excel(empresa: str, fecha_inicio, fecha_fin, traba
     ws1.title = "Resumen Salarios"
     ws1.views.sheetView[0].showGridLines = True
 
-    ws1.merge_cells("A1:J1")
+    ws1.merge_cells("A1:K1")
     ws1["A1"] = f"REPORTE GENERAL DE SALARIOS Y PUESTOS ({empresa.upper()}) | {fecha_inicio} al {fecha_fin}"
     ws1["A1"].font = Font(name="Calibri", size=13, bold=True, color="1F4E78")
     ws1["A1"].alignment = Alignment(horizontal="center", vertical="center")
     ws1.row_dimensions[1].height = 28
 
     headers1 = [
-        "No. Trabajador", "Nombre Completo", "Fecha Ingreso", "Fecha Baja",
-        "Puesto", "Salario Diario", "Sal. Mensual Bruto", "Recibos Pagados", "Total Neto", "Estatus"
+        "No. Trabajador",
+        "Nombre Completo",
+        "Fecha Ingreso",
+        "Fecha Baja",
+        "Puesto",
+        "Salario Diario",
+        "Sal. Mensual Bruto",
+        "Recibos Pagados",
+        "Total Neto",
+        "Último Salario Semanal Neto",
+        "Estatus",
     ]
     ws1.append([])
     ws1.append(headers1)
     ws1.row_dimensions[3].height = 24
 
-    for col_num, header in enumerate(headers1, 1):
+    for col_num, _ in enumerate(headers1, 1):
         cell = ws1.cell(row=3, column=col_num)
         cell.fill = header_fill
         cell.font = header_font
@@ -66,7 +76,7 @@ def generar_reporte_empleados_excel(empresa: str, fecha_inicio, fecha_fin, traba
     ws_detalle.append(headers_det)
     ws_detalle.row_dimensions[3].height = 24
 
-    for col_num, header in enumerate(headers_det, 1):
+    for col_num, _ in enumerate(headers_det, 1):
         cell = ws_detalle.cell(row=3, column=col_num)
         cell.fill = header_fill
         cell.font = header_font
@@ -80,8 +90,12 @@ def generar_reporte_empleados_excel(empresa: str, fecha_inicio, fecha_fin, traba
         if not isinstance(recibos, list):
             recibos = []
 
-        # Ordenar recibos cronológicamente
         recibos_ordenados = sorted(recibos, key=lambda r: r.get("f_nomina") or "")
+        ultimo_neto_semanal = t.get("ultimo_salario_semanal_neto")
+        if ultimo_neto_semanal is None and recibos_ordenados:
+            ultimo_neto_semanal = float(recibos_ordenados[-1].get("neto") or 0.0)
+        elif ultimo_neto_semanal is None:
+            ultimo_neto_semanal = 0.0
 
         row_values_1 = [
             t.get("num_trab"),
@@ -93,6 +107,7 @@ def generar_reporte_empleados_excel(empresa: str, fecha_inicio, fecha_fin, traba
             t.get("salario_mensual_bruto"),
             len(recibos_ordenados),
             t.get("salario_libre_semanal"),
+            float(ultimo_neto_semanal),
             t.get("estatus"),
         ]
         ws1.append(row_values_1)
@@ -114,24 +129,22 @@ def generar_reporte_empleados_excel(empresa: str, fecha_inicio, fecha_fin, traba
             elif c in [3, 4]:
                 cell.number_format = "YYYY-MM-DD"
                 cell.alignment = Alignment(horizontal="center", vertical="center")
-            elif c in [6, 7, 9]:
+            elif c in [6, 7, 9, 10]:
                 cell.number_format = "$#,##0.00"
                 cell.alignment = Alignment(horizontal="right", vertical="center")
-            elif c == 10:
+            elif c == 11:
                 cell.alignment = Alignment(horizontal="center", vertical="center")
                 val_estatus = str(cell.value).upper()
 
-                # Asignar color según el tipo de estatus
                 if val_estatus in ["ACTIVO", "ALTA", "A"]:
-                    color_txt = "375623"  # Verde oscuro
+                    color_txt = "375623"
                 elif val_estatus in ["REINGRESO", "R"]:
-                    color_txt = "1F4E78"  # Azul corporativo
+                    color_txt = "1F4E78"
                 else:
-                    color_txt = "C65911"  # Naranja/Marrón para bajas u otros
+                    color_txt = "C65911"
 
                 cell.font = Font(name="Calibri", size=10, bold=True, color=color_txt)
 
-        # Insertar cada pago como una fila independiente en Hoja 2
         for r in recibos_ordenados:
             row_det = [
                 t.get("num_trab"),
@@ -172,8 +185,9 @@ def generar_reporte_empleados_excel(empresa: str, fecha_inicio, fecha_fin, traba
 
         ws1.cell(row=tot_row_1, column=8, value=f"=SUM(H4:H{last_row_1})").number_format = "#,##0"
         ws1.cell(row=tot_row_1, column=9, value=f"=SUM(I4:I{last_row_1})").number_format = "$#,##0.00"
+        ws1.cell(row=tot_row_1, column=10, value=f"=SUM(J4:J{last_row_1})").number_format = "$#,##0.00"
 
-        for c in range(1, 11):
+        for c in range(1, 12):
             cell = ws1.cell(row=tot_row_1, column=c)
             cell.fill = total_fill
             cell.border = border_thin
@@ -208,7 +222,7 @@ def generar_reporte_empleados_excel(empresa: str, fecha_inicio, fecha_fin, traba
     ws2.append(headers2)
     ws2.row_dimensions[3].height = 24
 
-    for col_num, header in enumerate(headers2, 1):
+    for col_num, _ in enumerate(headers2, 1):
         cell = ws2.cell(row=3, column=col_num)
         cell.fill = header_fill
         cell.font = header_font
@@ -245,7 +259,7 @@ def generar_reporte_empleados_excel(empresa: str, fecha_inicio, fecha_fin, traba
     # ==========================================
     # AUTO-AJUSTE DE ANCHOS Y AUTOFILTROS
     # ==========================================
-    ws1.auto_filter.ref = f"A3:J{max(3, len(trabajadores) + 3)}"
+    ws1.auto_filter.ref = f"A3:K{max(3, len(trabajadores) + 3)}"
     ws_detalle.auto_filter.ref = f"A3:E{max(3, fila_det - 1)}"
     ws2.auto_filter.ref = f"A3:E{max(3, len(metricas_mes) + 3)}"
 

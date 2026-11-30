@@ -4,6 +4,7 @@ from django.utils.safestring import mark_safe
 from django_tables2 import tables, LinkColumn, A, BooleanColumn, TemplateColumn, CheckBoxColumn
 
 from apps.core.tables import TableWithActions
+from apps.regalos.helpers import _estilo_fila_categoria
 from apps.regalos.models import Regalo, Evento, Invitado
 
 
@@ -23,6 +24,10 @@ class InvitadoTable(TableWithActions):
     class Meta:
         model = Invitado
         fields = ['foto', 'nombre_completo', 'grupo', 'observaciones', 'asistio', 'categoria', 'telefono', 'qr_enviado_en', 'confirmacion_recibida']
+        row_attrs = {
+            'style': lambda record: _estilo_fila_categoria(record).get('style', ''),
+            'data-categoria-color': lambda record: _estilo_fila_categoria(record).get('data-categoria-color', ''),
+        }
 
     def render_foto(self, record):
         if record.foto:
@@ -37,7 +42,7 @@ class InvitadoTable(TableWithActions):
             return mark_safe(f'''
                 <div class="avatar placeholder">
                     <div class="w-9 h-9 rounded-full bg-neutral text-neutral-content flex items-center justify-center font-bold text-xs">
-                        {record.primer_nombre}{record.primer_apellido}
+                        {record.iniciales}
                     </div>
                 </div>
             ''')
@@ -126,6 +131,10 @@ class RegaloTable(TableWithActions):
             'destacado',
             'ganador_info',
         ]
+        row_attrs = {
+            'style': lambda record: _estilo_fila_categoria(record).get('style', ''),
+            'data-categoria-color': lambda record: _estilo_fila_categoria(record).get('data-categoria-color', ''),
+        }
 
     # 1. Render de la Imagen con Thumbnail/Avatar circular o redondeado
     def render_imagen(self, value, record):

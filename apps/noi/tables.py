@@ -43,6 +43,11 @@ class TrabajadorNOITable(tables.Table):
         orderable=False
     )
 
+    ultimo_salario_semanal_neto = AmountColumn(
+        verbose_name="Último Salario Semanal Neto",
+        order_by="ultimo_salario_semanal_neto"
+    )
+
     total_neto = AmountColumn(
         verbose_name="Total Neto",
         order_by="total_neto"
@@ -59,6 +64,7 @@ class TrabajadorNOITable(tables.Table):
             "sal_diario",
             "salario_mensual_bruto",
             "recibos_detalle",
+            "ultimo_salario_semanal_neto",
             "total_neto",
         )
         sequence = fields
@@ -68,30 +74,51 @@ class TrabajadorNOITable(tables.Table):
         nombre = get('nombre_completo', '') or ''
         return nombre.strip()
 
+    def render_ultimo_salario_semanal_neto(self, value, record):
+        get = record.get if isinstance(record, dict) else lambda k, d=None: getattr(record, k, d)
+        monto = float(value or 0.0)
+        fecha_ult = get('fecha_ultimo_salario_semanal')
+
+        if monto <= 0 and not fecha_ult:
+            return format_html('<span class="text-xs text-base-content/40 italic">$0.00</span>')
+
+        monto_str = f"${monto:,.2f}"
+        if fecha_ult:
+            fecha_str = fecha_ult.strftime('%d/%m/%Y')
+            return format_html(
+                '<div class="flex flex-col items-end leading-tight">'
+                '<span class="font-mono font-semibold">{}</span>'
+                '<span class="text-[10px] text-base-content/60 font-mono">{}</span>'
+                '</div>',
+                monto_str,
+                fecha_str,
+            )
+
+        return format_html('<span class="font-mono font-semibold">{}</span>', monto_str)
+
     def render_recibos_detalle(self, record):
         get = record.get if isinstance(record, dict) else lambda k, d=None: getattr(record, k, d)
         recibos = get('lista_recibos', [])
         if not recibos:
             return format_html('<span class="text-xs text-base-content/40 italic">Sin recibos</span>')
 
-        # Si solo hay 1 recibo, lo mostramos directamente sin acordeón para ahorrar espacio
         if len(recibos) == 1:
             r = recibos[0]
             f_str = r['f_nomina'].strftime('%d/%m/%Y') if r.get('f_nomina') else 'S/F'
             neto_str = f"${r['neto']:,.2f}"
             return format_html(
-                f'<span class="inline-block bg-base-200 border border-base-300 rounded px-2 py-0.5 text-xs font-mono">'
-                f'<strong class="text-primary">{f_str}:</strong> {neto_str}'
-                f'</span>'
+                '<span class="inline-block bg-base-200 border border-base-300 rounded px-2 py-0.5 text-xs font-mono">'
+                '<strong class="text-primary">{}:</strong> {}'
+                '</span>',
+                f_str,
+                neto_str,
             )
 
-        # Si hay varios recibos, armamos un acordeón compacto (<details>)
         total_recibos = len(recibos)
         primer_recibo = recibos[0]
         f_primer = primer_recibo['f_nomina'].strftime('%d/%m') if primer_recibo.get('f_nomina') else 'S/F'
         neto_primer = f"${primer_recibo['neto']:,.2f}"
 
-        # Generamos las filas internas de los recibos adicionales
         pills_html = []
         for r in recibos:
             f_str = r['f_nomina'].strftime('%d/%m/%Y') if r.get('f_nomina') else 'S/F'
@@ -106,18 +133,22 @@ class TrabajadorNOITable(tables.Table):
         contenido_desplegable = "".join(pills_html)
 
         return format_html(
-            f'''
+            '''
             <details class="dropdown dropdown-bottom">
                 <summary class="btn btn-xs btn-ghost normal-case font-mono border border-base-300 bg-base-200/50 hover:bg-base-200 flex items-center gap-1 cursor-pointer">
-                    <span class="text-primary">{f_primer}:</span> <span>{neto_primer}</span>
-                    <span class="badge badge-xs badge-primary ml-1">+{total_recibos - 1}</span>
+                    <span class="text-primary">{}:</span> <span>{}</span>
+                    <span class="badge badge-xs badge-primary ml-1">+{}</span>
                 </summary>
                 <div class="dropdown-content z-[1] menu p-2 shadow bg-base-100 rounded-box border border-base-300 w-48 mt-1">
                     <div class="text-[10px] font-semibold text-base-content/50 uppercase mb-1 px-1">Desglose de Recibos</div>
-                    {contenido_desplegable}
+                    {}
                 </div>
             </details>
-            '''
+            ''',
+            f_primer,
+            neto_primer,
+            total_recibos - 1,
+            format_html(contenido_desplegable),
         )
 
     def render_status(self, value):

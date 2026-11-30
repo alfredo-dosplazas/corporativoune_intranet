@@ -685,6 +685,10 @@ html {
     scrollbar-gutter: auto !important;
 }
 
+table tbody tr[style*="background-color"] > td {
+    background-color: inherit;
+}
+
 .select2-container {
     min-width: 0 !important;
 }
