@@ -5,7 +5,7 @@ from celery import shared_task
 from django.utils import timezone
 
 from apps.regalos.models import Invitado
-from apps.whatsapp.services import enviar_qr_whatsapp_waha
+from apps.whatsapp.services import enviar_qr_whatsapp_waha, extraer_lid_de_respuesta_waha
 
 
 @shared_task(
@@ -20,9 +20,15 @@ def enviar_qr_invitado_task(self, invitado_id: int):
     if not invitado or not invitado.telefono:
         return {"invitado_id": invitado_id, "status": "skipped"}
 
-    enviar_qr_whatsapp_waha(invitado)
-    Invitado.objects.filter(pk=invitado.pk).update(qr_enviado_en=timezone.now())
-    return {"invitado_id": invitado_id, "status": "sent"}
+    respuesta_waha = enviar_qr_whatsapp_waha(invitado)
+    campos_update = {"qr_enviado_en": timezone.now()}
+
+    lid_detectado = extraer_lid_de_respuesta_waha(respuesta_waha)
+    if lid_detectado and hasattr(Invitado, "whatsapp_lid"):
+        campos_update["whatsapp_lid"] = lid_detectado
+
+    Invitado.objects.filter(pk=invitado.pk).update(**campos_update)
+    return {"invitado_id": invitado_id, "status": "sent", "lid": lid_detectado}
 
 
 @shared_task

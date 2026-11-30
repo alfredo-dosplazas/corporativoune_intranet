@@ -9,6 +9,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from apps.regalos.models import Invitado
+from apps.whatsapp.services import resolver_telefono_desde_lid_waha
 
 logger = logging.getLogger(__name__)
 
@@ -23,12 +24,7 @@ def _solo_digitos(valor: str) -> str:
     return "".join(ch for ch in base if ch.isdigit())
 
 
-def _extraer_candidatos_telefono(payload: dict) -> list[str]:
-    """
-    Extrae posibles identificadores numéricos del remitente.
-    Si 'from' termina en @c.us o @s.whatsapp.net, el prefijo suele ser el teléfono.
-    Si termina en @lid, revisa campos alternativos en _data por si traen el número.
-    """
+def _extraer_candidatos_telefono(payload: dict, sesion: str | None = None) -> list[str]:
     candidatos = []
     remitente = payload.get("from") or ""
     es_lid = remitente.endswith("@lid")
@@ -38,34 +34,43 @@ def _extraer_candidatos_telefono(payload: dict) -> list[str]:
         candidatos.append(digitos_from)
 
     data_interna = payload.get("_data") or {}
-    for campo in ("author", "participant"):
+    for campo in ("author", "participant", "remoteJidAlt", "participantAlt"):
         val = payload.get(campo) or data_interna.get(campo)
         d = _solo_digitos(val)
         if d and not str(val).endswith("@lid") and d not in candidatos:
             candidatos.append(d)
 
-    # Si solo tenemos los dígitos del @lid, los dejamos como último recurso
+    if es_lid:
+        for dig in resolver_telefono_desde_lid_waha(remitente, session=sesion):
+            if dig not in candidatos:
+                candidatos.append(dig)
+
     if digitos_from and digitos_from not in candidatos:
         candidatos.append(digitos_from)
 
     return candidatos
 
 
-def _buscar_invitado_pendiente_qr(candidatos_digitos: list[str]):
+def _buscar_invitado_pendiente_qr(remitente: str, candidatos_digitos: list[str]):
+    limite = timezone.now() - timedelta(hours=VENTANA_CONFIRMACION_HORAS)
+
+    base_qs = Invitado.objects.filter(
+        confirmacion_recibida=False,
+        qr_enviado_en__isnull=False,
+        qr_enviado_en__gte=limite,
+    ).order_by("-qr_enviado_en", "-id")
+
+    if remitente and hasattr(Invitado, "whatsapp_lid"):
+        inv_lid = base_qs.filter(whatsapp_lid=remitente).first()
+        if inv_lid:
+            return inv_lid
+
     if not candidatos_digitos:
         return None
 
-    limite = timezone.now() - timedelta(hours=VENTANA_CONFIRMACION_HORAS)
-
     invitados = (
-        Invitado.objects.filter(
-            confirmacion_recibida=False,
-            qr_enviado_en__isnull=False,
-            qr_enviado_en__gte=limite,
-        )
-        .exclude(telefono__isnull=True)
+        base_qs.exclude(telefono__isnull=True)
         .exclude(telefono__exact="")
-        .order_by("-qr_enviado_en", "-id")
     )
 
     for inv in invitados:
@@ -100,8 +105,9 @@ def waha_webhook_view(request):
         return JsonResponse({"status": "ignored", "reason": "not_confirmation"})
 
     remitente = payload.get("from") or ""
-    candidatos = _extraer_candidatos_telefono(payload)
-    invitado = _buscar_invitado_pendiente_qr(candidatos)
+    sesion = data.get("session") or getattr(settings, "WAHA_SESSION", "default")
+    candidatos = _extraer_candidatos_telefono(payload, sesion=sesion)
+    invitado = _buscar_invitado_pendiente_qr(remitente, candidatos)
 
     if not invitado:
         logger.info(
@@ -112,14 +118,18 @@ def waha_webhook_view(request):
         return JsonResponse({"status": "no_pending_qr"})
 
     ahora = timezone.now()
-    Invitado.objects.filter(pk=invitado.pk).update(
-        confirmacion_recibida=True,
-        confirmacion_recibida_en=ahora,
-    )
+    update_fields = {
+        "confirmacion_recibida": True,
+        "confirmacion_recibida_en": ahora,
+    }
+    if remitente.endswith("@lid") and hasattr(Invitado, "whatsapp_lid") and not invitado.whatsapp_lid:
+        update_fields["whatsapp_lid"] = remitente
+
+    Invitado.objects.filter(pk=invitado.pk).update(**update_fields)
 
     url = f"{settings.WAHA_API_URL.rstrip('/')}/api/sendText"
-    headers = {"Content-Type": "application/json"}
-    verify_ssl = getattr(settings, 'WAHA_VERIFY_SSL', True)
+    headers = _waha_headers() if False else {"Content-Type": "application/json"}
+    verify_ssl = getattr(settings, "WAHA_VERIFY_SSL", True)
 
     if getattr(settings, "WAHA_API_KEY", None):
         headers["X-Api-Key"] = settings.WAHA_API_KEY
@@ -128,7 +138,7 @@ def waha_webhook_view(request):
         requests.post(
             url,
             json={
-                "session": data.get("session") or getattr(settings, "WAHA_SESSION", "default"),
+                "session": sesion,
                 "chatId": remitente,
                 "text": f"¡Gracias, {invitado.primer_nombre}! Confirmamos la recepción de tu QR.",
             },
