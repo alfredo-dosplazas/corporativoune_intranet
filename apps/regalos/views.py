@@ -2,6 +2,7 @@ import base64
 import json
 import os
 import random
+import re
 import uuid
 from io import BytesIO
 from typing import Any
@@ -17,11 +18,12 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.db.models import NOT_PROVIDED
-from django.http import JsonResponse, HttpRequest, Http404
+from django.http import JsonResponse, HttpRequest, Http404, HttpResponse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.core.cache import cache
 from django.utils import timezone
+from django.utils.text import slugify
 from django.views import View
 from django.views.generic import DetailView, TemplateView, CreateView, ListView
 from django.views.generic.edit import UpdateView, DeleteView, FormView
@@ -30,6 +32,9 @@ from django_tables2 import SingleTableMixin
 from django_tables2.export import ExportMixin
 from django_weasyprint import WeasyTemplateResponseMixin
 from extra_views import SearchableListMixin, CreateWithInlinesView, UpdateWithInlinesView, NamedFormsetsMixin
+from openpyxl import Workbook
+from openpyxl.styles import PatternFill, Font, Alignment
+from openpyxl.utils import get_column_letter
 from tablib import Dataset
 
 from apps.core.mixins.breadcrumbs import BreadcrumbsMixin
@@ -1425,6 +1430,161 @@ class InvitadoDeleteView(
 
     def get_success_url(self) -> str:
         return reverse('regalos:invitados__list', args=[self.evento.slug])
+
+
+COLUMNAS_IMPORTACION = [
+    "codigo_qr",
+    "categoria",
+    "primer_nombre",
+    "segundo_nombre",
+    "primer_apellido",
+    "segundo_apellido",
+    "grupo",
+    "observaciones",
+    "telefono",
+    "qr_enviado_en",
+    "confirmacion_recibida",
+    "confirmacion_recibida_en",
+
+]
+
+HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
+CSS_NAMED_COLORS = {
+    "red": "EF4444",
+    "blue": "3B82F6",
+    "green": "22C55E",
+    "yellow": "EAB308",
+    "orange": "F97316",
+    "purple": "A855F7",
+    "pink": "EC4899",
+    "cyan": "06B6D4",
+    "teal": "14B8A6",
+    "indigo": "6366F1",
+    "gray": "6B7280",
+    "grey": "6B7280",
+}
+
+
+def _color_pastel_argb(color_valor: str | None) -> str | None:
+    """
+    Convierte un color hex o nombre CSS a un tono pastel suave en formato ARGB (FFRRGGBB)
+    para que los rows en Excel sean legibles con texto oscuro.
+    """
+    if not color_valor:
+        return None
+
+    valor = str(color_valor).strip().lower()
+    match = HEX_RE.match(valor)
+    if match:
+        hex6 = match.group(1).upper()
+    else:
+        hex6 = CSS_NAMED_COLORS.get(valor)
+        if not hex6:
+            return None
+
+    r = int(hex6[0:2], 16)
+    g = int(hex6[2:4], 16)
+    b = int(hex6[4:6], 16)
+
+    # Mezcla con blanco (82% blanco / 18% color) para lograr un fondo pastel limpio
+    r_pastel = round(r * 0.18 + 255 * 0.82)
+    g_pastel = round(g * 0.18 + 255 * 0.82)
+    b_pastel = round(b * 0.18 + 255 * 0.82)
+
+    return f"FF{r_pastel:02X}{g_pastel:02X}{b_pastel:02X}"
+
+
+class InvitadosExportarExcelView(View):
+    def get(self, request, evento_slug: str):
+        evento = get_object_or_404(Evento, slug=evento_slug)
+
+        invitados = (
+            Invitado.objects.filter(evento=evento)
+            .select_related("categoria")
+            .order_by(
+                "categoria__nombre",
+                "primer_nombre",
+                "segundo_nombre",
+                "primer_apellido",
+                "segundo_apellido",
+            )
+        )
+
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Invitados"
+
+        # Encabezados exactos para reimportar
+        header_fill = PatternFill(start_color="FF1E293B", end_color="FF1E293B", fill_type="solid")
+        header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFFFF")
+        header_alignment = Alignment(horizontal="left", vertical="center")
+
+        ws.append(COLUMNAS_IMPORTACION)
+        ws.row_dimensions[1].height = 24
+
+        for col_idx in range(1, len(COLUMNAS_IMPORTACION) + 1):
+            cell = ws.cell(row=1, column=col_idx)
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = header_alignment
+
+        row_font = Font(name="Calibri", size=10, color="FF0F172A")
+        row_alignment = Alignment(horizontal="left", vertical="center", wrap_text=False)
+        fill_cache: dict[str, PatternFill] = {}
+
+        for inv in invitados:
+            valores = [
+                inv.codigo_qr or "",
+                inv.categoria.nombre if inv.categoria else "",
+                inv.primer_nombre or "",
+                inv.segundo_nombre or "",
+                inv.primer_apellido or "",
+                inv.segundo_apellido or "",
+                inv.grupo or "",
+                inv.observaciones or "",
+                inv.telefono or "",
+                inv.qr_enviado_en or "",
+                inv.confirmacion_recibida or "",
+                inv.confirmacion_recibida_en or "",
+            ]
+            ws.append(valores)
+            fila_actual = ws.max_row
+            ws.row_dimensions[fila_actual].height = 20
+
+            color_raw = inv.categoria.color if inv.categoria else None
+            argb = _color_pastel_argb(color_raw)
+            row_fill = None
+            if argb:
+                if argb not in fill_cache:
+                    fill_cache[argb] = PatternFill(start_color=argb, end_color=argb, fill_type="solid")
+                row_fill = fill_cache[argb]
+
+            for col_idx in range(1, len(COLUMNAS_IMPORTACION) + 1):
+                cell = ws.cell(row=fila_actual, column=col_idx)
+                cell.font = row_font
+                cell.alignment = row_alignment
+                if row_fill:
+                    cell.fill = row_fill
+
+        # Congelar encabezado, activar autofiltro y ajustar ancho de columnas
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = f"A1:{get_column_letter(len(COLUMNAS_IMPORTACION))}{ws.max_row}"
+
+        for col_idx, col_name in enumerate(COLUMNAS_IMPORTACION, start=1):
+            max_len = len(col_name)
+            for row_idx in range(2, ws.max_row + 1):
+                val = ws.cell(row=row_idx, column=col_idx).value
+                if val:
+                    max_len = max(max_len, len(str(val)))
+            ws.column_dimensions[get_column_letter(col_idx)].width = min(max_len + 4, 45)
+
+        nombre_archivo = f"invitados_{slugify(evento.slug) or evento.pk}.xlsx"
+        response = HttpResponse(
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        response["Content-Disposition"] = f'attachment; filename="{nombre_archivo}"'
+        wb.save(response)
+        return response
 
 
 class InvitadoImportView(

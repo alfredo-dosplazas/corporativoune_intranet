@@ -24,6 +24,7 @@ urlpatterns = [
     path('invitados/enviar-qr/<int:pk>/', views.enviar_qr_invitado, name='invitados__enviar_qr'),
 
     path('invitados/crear/<slug:evento_slug>/', views.InvitadoCreateView.as_view(), name='invitados__create'),
+    path('invitados/exportar/<slug:evento_slug>/', views.InvitadosExportarExcelView.as_view(), name='invitados__export'),
     path('invitados/importar/<slug:evento_slug>/', views.InvitadoImportView.as_view(), name='import__invitados'),
     path('invitados/pdf/<slug:evento_slug>/', views.InvitadoPDFView.as_view(), name='invitados__pdf'),
     path('invitados/<slug:evento_slug>/', views.InvitadoListView.as_view(), name='invitados__list'),
