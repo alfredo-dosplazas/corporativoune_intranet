@@ -76,6 +76,7 @@
         </div>
 
         {% if result %}
+            {% with err_count=result.totals.error|default:0 inv_count=result.totals.invalid|default:0 %}
             <div class="card bg-base-100 border border-base-200 shadow-2xs flex-1 min-h-0 flex flex-col">
                 <div class="card-body p-3 sm:p-4 flex-1 min-h-0 flex flex-col gap-3">
 
@@ -92,14 +93,12 @@
                             <span class="badge badge-ghost badge-xs border-base-300 gap-1">
                                 Sin cambios: <strong>{{ result.totals.skip|default:0 }}</strong>
                             </span>
-                            {% if result.has_errors or result.has_validation_errors %}
-                                <span class="badge badge-error badge-xs gap-1">
-                                    Errores: <strong>{{ result.totals.error|default:0|add:result.totals.invalid|default:0 }}</strong>
-                                </span>
-                            {% endif %}
+                            <span class="badge badge-error badge-xs gap-1">
+                                Errores: <strong>{{ err_count|add:inv_count }}</strong>
+                            </span>
                         </div>
 
-                        {% if not result.has_errors and not result.has_validation_errors and tmp_file_path %}
+                        {% if err_count == 0 and inv_count == 0 and tmp_file_path %}
                             <form method="post" class="flex items-center gap-2">
                                 {% csrf_token %}
                                 <input type="hidden" name="confirmar" value="1"/>
@@ -117,7 +116,7 @@
                     </div>
 
                     <!-- ERRORES DE VALIDACIÓN -->
-                    {% if result.has_validation_errors %}
+                    {% if inv_count > 0 and result.invalid_rows %}
                         <div role="alert" class="alert alert-error alert-soft py-2 px-3 text-xs rounded-md">
                             <span class="icon-[tabler--alert-triangle] text-sm shrink-0"></span>
                             <div class="space-y-1">
@@ -140,17 +139,18 @@
                     {% endif %}
 
                     <!-- ERRORES DE EJECUCIÓN POR FILA -->
-                    {% if result.has_errors %}
+                    {% if err_count > 0 and result.row_errors %}
                         <div role="alert" class="alert alert-error alert-soft py-2 px-3 text-xs rounded-md">
                             <span class="icon-[tabler--alert-circle] text-sm shrink-0"></span>
                             <div class="space-y-1">
                                 <div class="font-semibold">Errores al procesar filas:</div>
                                 <ul class="list-disc list-inside text-[11px] space-y-0.5">
-                                    {% for line, errors in result.row_errors %}
+                                    {% for line, errors in result.row_errors.items %}
                                         <li>
                                             <span class="font-semibold">Fila {{ line }}:</span>
-                                            {% for err in errors %}{{ err.error }}{% if not forloop.last %},
-                                            {% endif %}{% endfor %}
+                                            {% for err in errors %}
+                                                {{ err.error }}{% if not forloop.last %}; {% endif %}
+                                            {% endfor %}
                                         </li>
                                     {% endfor %}
                                 </ul>
@@ -172,40 +172,53 @@
                             </tr>
                             </thead>
                             <tbody class="text-[11px]">
-                            {% for row in result.rows %}
+                            {% for item in preview_rows %}
                                 <tr class="hover">
-                                    <td class="font-mono text-base-content/60">{{ forloop.counter }}</td>
+                                    <td class="font-mono text-base-content/60">{{ item.num }}</td>
                                     <td class="whitespace-nowrap">
-                                        {% if row.import_type == 'new' %}
+                                        {% if item.row.import_type == 'new' %}
                                             <span class="badge badge-success badge-xs">Nuevo</span>
-                                        {% elif row.import_type == 'update' %}
+                                        {% elif item.row.import_type == 'update' %}
                                             <span class="badge badge-info badge-xs">Actualizar</span>
-                                        {% elif row.import_type == 'skip' %}
+                                        {% elif item.row.import_type == 'skip' %}
                                             <span class="badge badge-ghost badge-xs border-base-300">Omitir</span>
-                                        {% elif row.import_type == 'error' or row.import_type == 'invalid' %}
+                                        {% elif item.row.import_type == 'error' or item.row.import_type == 'invalid' %}
                                             <span class="badge badge-error badge-xs">Error</span>
                                         {% else %}
-                                            <span class="badge badge-ghost badge-xs">{{ row.import_type }}</span>
+                                            <span class="badge badge-ghost badge-xs">{{ item.row.import_type }}</span>
                                         {% endif %}
                                     </td>
 
-                                    {% if row.diff %}
-                                        {% for val in row.diff %}
-                                            <td class="whitespace-nowrap">{{ val|safe|default:"—" }}</td>
-                                        {% endfor %}
-                                    {% else %}
-                                        <td colspan="{{ headers|length }}" class="whitespace-nowrap">
-                                            {{ row.object_repr|default:"—" }}
+                                    {% for col in headers %}
+                                        <td class="whitespace-nowrap">
+                                            {% if col == 'categoria' %}
+                                                {{ item.raw.categoria|default:"—" }}
+                                            {% elif col == 'primer_nombre' %}
+                                                {{ item.raw.primer_nombre|default:"—" }}
+                                            {% elif col == 'segundo_nombre' %}
+                                                {{ item.raw.segundo_nombre|default:"—" }}
+                                            {% elif col == 'primer_apellido' %}
+                                                {{ item.raw.primer_apellido|default:"—" }}
+                                            {% elif col == 'segundo_apellido' %}
+                                                {{ item.raw.segundo_apellido|default:"—" }}
+                                            {% elif col == 'grupo' %}
+                                                {{ item.raw.grupo|default:"—" }}
+                                            {% elif col == 'observaciones' %}
+                                                {{ item.raw.observaciones|default:"—" }}
+                                            {% else %}
+                                                —
+                                            {% endif %}
                                         </td>
-                                    {% endif %}
+                                    {% endfor %}
 
                                     <td class="text-error">
-                                        {% if row.errors %}
-                                            {% for err in row.errors %}{{ err.error }}{% if not forloop.last %};
-                                            {% endif %}{% endfor %}
+                                        {% if item.row.errors %}
+                                            {% for err in item.row.errors %}
+                                                {{ err.error }}{% if not forloop.last %}; {% endif %}
+                                            {% endfor %}
                                         {% endif %}
-                                        {% if row.validation_error %}
-                                            {{ row.validation_error.messages|join:", " }}
+                                        {% if item.row.validation_error %}
+                                            {{ item.row.validation_error.messages|join:", " }}
                                         {% endif %}
                                     </td>
                                 </tr>
@@ -223,6 +236,7 @@
 
                 </div>
             </div>
+            {% endwith %}
         {% endif %}
     </div>
 </c-layouts.app>

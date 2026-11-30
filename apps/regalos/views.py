@@ -1583,6 +1583,16 @@ class InvitadoImportView(
         resource = InvitadoResource(evento=self.evento)
         result = resource.import_data(dataset, dry_run=True, raise_errors=False)
 
+        raw_rows = list(dataset.dict)
+        preview_rows = []
+        for idx, row in enumerate(result.rows):
+            raw = raw_rows[idx] if idx < len(raw_rows) else {}
+            preview_rows.append({
+                'num': idx + 1,
+                'row': row,
+                'raw': raw,
+            })
+
         ext = archivo.name.rsplit('.', 1)[-1].lower() if '.' in archivo.name else 'xlsx'
         saved_path = default_storage.save(
             f"tmp_imports/invitados_{self.evento.pk}_{uuid.uuid4().hex}.{ext}",
@@ -1601,6 +1611,7 @@ class InvitadoImportView(
                 headers=headers,
                 tmp_file_path=saved_path,
                 preview_mode=True,
+                preview_rows=preview_rows,
             )
         )
 
