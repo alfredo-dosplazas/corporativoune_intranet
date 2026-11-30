@@ -48,6 +48,20 @@
                     </div>
                 {% endif %}
 
+                {% if base_errors_list %}
+                    <div role="alert" class="alert alert-error alert-soft py-2 px-3 text-xs rounded-md">
+                        <span class="icon-[tabler--alert-octagon] text-sm shrink-0"></span>
+                        <div class="space-y-1">
+                            <div class="font-semibold">Errores generales de importación:</div>
+                            <ul class="list-disc list-inside text-[11px] space-y-0.5">
+                                {% for err_msg in base_errors_list %}
+                                    <li>{{ err_msg }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                {% endif %}
+
                 <form method="POST" enctype="multipart/form-data" class="space-y-6">
                     {% csrf_token %}
 
@@ -76,166 +90,164 @@
         </div>
 
         {% if result %}
-            {% with err_count=result.totals.error|default:0 inv_count=result.totals.invalid|default:0 %}
-            <div class="card bg-base-100 border border-base-200 shadow-2xs flex-1 min-h-0 flex flex-col">
-                <div class="card-body p-3 sm:p-4 flex-1 min-h-0 flex flex-col gap-3">
+            {% with err_count=result.totals.error|default:0 inv_count=result.totals.invalid|default:0 base_count=base_errors_list|length %}
+                <div class="card bg-base-100 border border-base-200 shadow-2xs flex-1 min-h-0 flex flex-col">
+                    <div class="card-body p-3 sm:p-4 flex-1 min-h-0 flex flex-col gap-3">
 
-                    <!-- RESUMEN DE CONTEOS + BOTÓN CONFIRMAR -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-base-200">
-                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                            <span class="font-semibold text-xs mr-1">Vista previa:</span>
-                            <span class="badge badge-success badge-xs gap-1">
-                                Nuevos: <strong>{{ result.totals.new|default:0 }}</strong>
-                            </span>
-                            <span class="badge badge-info badge-xs gap-1">
-                                Actualizar: <strong>{{ result.totals.update|default:0 }}</strong>
-                            </span>
-                            <span class="badge badge-ghost badge-xs border-base-300 gap-1">
-                                Sin cambios: <strong>{{ result.totals.skip|default:0 }}</strong>
-                            </span>
-                            <span class="badge badge-error badge-xs gap-1">
-                                Errores: <strong>{{ err_count|add:inv_count }}</strong>
-                            </span>
+                        <!-- RESUMEN DE CONTEOS + BOTÓN CONFIRMAR -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-base-200">
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                <span class="font-semibold text-xs mr-1">Vista previa:</span>
+                                <span class="badge badge-success badge-xs gap-1">
+                                    Nuevos: <strong>{{ result.totals.new|default:0 }}</strong>
+                                </span>
+                                <span class="badge badge-info badge-xs gap-1">
+                                    Actualizar: <strong>{{ result.totals.update|default:0 }}</strong>
+                                </span>
+                                <span class="badge badge-ghost badge-xs border-base-300 gap-1">
+                                    Sin cambios: <strong>{{ result.totals.skip|default:0 }}</strong>
+                                </span>
+                                <span class="badge badge-error badge-xs gap-1">
+                                    Errores: <strong>{{ err_count|add:inv_count|add:base_count }}</strong>
+                                </span>
+                            </div>
+
+                            {% if err_count == 0 and inv_count == 0 and base_count == 0 and tmp_file_path %}
+                                <form method="post" class="flex items-center gap-2">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="confirmar" value="1"/>
+                                    <input type="hidden" name="tmp_file_path" value="{{ tmp_file_path }}"/>
+                                    <button type="submit" name="cancelar" value="1"
+                                            class="btn btn-ghost btn-xs h-7 min-h-0 border border-base-300 font-normal">
+                                        Cancelar
+                                    </button>
+                                    <button type="submit" class="btn btn-success btn-xs h-7 min-h-0 px-3 gap-1">
+                                        <span class="icon-[tabler--check] text-xs"></span>
+                                        <span>Confirmar Importación</span>
+                                    </button>
+                                </form>
+                            {% endif %}
                         </div>
 
-                        {% if err_count == 0 and inv_count == 0 and tmp_file_path %}
-                            <form method="post" class="flex items-center gap-2">
-                                {% csrf_token %}
-                                <input type="hidden" name="confirmar" value="1"/>
-                                <input type="hidden" name="tmp_file_path" value="{{ tmp_file_path }}"/>
-                                <button type="submit" name="cancelar" value="1"
-                                        class="btn btn-ghost btn-xs h-7 min-h-0 border border-base-300 font-normal">
-                                    Cancelar
-                                </button>
-                                <button type="submit" class="btn btn-success btn-xs h-7 min-h-0 px-3 gap-1">
-                                    <span class="icon-[tabler--check] text-xs"></span>
-                                    <span>Confirmar Importación</span>
-                                </button>
-                            </form>
-                        {% endif %}
-                    </div>
-
-                    <!-- ERRORES DE VALIDACIÓN -->
-                    {% if inv_count > 0 and result.invalid_rows %}
-                        <div role="alert" class="alert alert-error alert-soft py-2 px-3 text-xs rounded-md">
-                            <span class="icon-[tabler--alert-triangle] text-sm shrink-0"></span>
-                            <div class="space-y-1">
-                                <div class="font-semibold">
-                                    Errores de validación — corrige el archivo y vuelve a previsualizar:
+                        <!-- ERRORES DE VALIDACIÓN -->
+                        {% if invalid_rows_list %}
+                            <div role="alert" class="alert alert-error alert-soft py-2 px-3 text-xs rounded-md">
+                                <span class="icon-[tabler--alert-triangle] text-sm shrink-0"></span>
+                                <div class="space-y-1">
+                                    <div class="font-semibold">
+                                        Errores de validación — corrige el archivo y vuelve a previsualizar:
+                                    </div>
+                                    <ul class="list-disc list-inside text-[11px] space-y-0.5">
+                                        {% for line_num, error_dict in invalid_rows_list %}
+                                            <li>
+                                                <span class="font-semibold">Fila {{ line_num }}:</span>
+                                                {% for field, errors in error_dict.items %}
+                                                    <span class="font-mono">{{ field }}</span>:
+                                                    {{ errors|join:", " }}{% if not forloop.last %}; {% endif %}
+                                                {% endfor %}
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
                                 </div>
-                                <ul class="list-disc list-inside text-[11px] space-y-0.5">
-                                    {% for invalid_row in result.invalid_rows %}
-                                        <li>
-                                            <span class="font-semibold">Fila {{ invalid_row.number }}:</span>
-                                            {% for field, errors in invalid_row.error_dict.items %}
-                                                <span class="font-mono">{{ field }}</span>:
-                                                {{ errors|join:", " }}{% if not forloop.last %}; {% endif %}
-                                            {% endfor %}
-                                        </li>
-                                    {% endfor %}
-                                </ul>
                             </div>
-                        </div>
-                    {% endif %}
+                        {% endif %}
 
-                    <!-- ERRORES DE EJECUCIÓN POR FILA -->
-                    {% if err_count > 0 and result.row_errors %}
-                        <div role="alert" class="alert alert-error alert-soft py-2 px-3 text-xs rounded-md">
-                            <span class="icon-[tabler--alert-circle] text-sm shrink-0"></span>
-                            <div class="space-y-1">
-                                <div class="font-semibold">Errores al procesar filas:</div>
-                                <ul class="list-disc list-inside text-[11px] space-y-0.5">
-                                    {% for line, errors in result.row_errors.items %}
-                                        <li>
-                                            <span class="font-semibold">Fila {{ line }}:</span>
-                                            {% for err in errors %}
-                                                {{ err.error }}{% if not forloop.last %}; {% endif %}
-                                            {% endfor %}
-                                        </li>
-                                    {% endfor %}
-                                </ul>
+                        <!-- ERRORES DE EJECUCIÓN POR FILA -->
+                        {% if row_errors_list %}
+                            <div role="alert" class="alert alert-error alert-soft py-2 px-3 text-xs rounded-md">
+                                <span class="icon-[tabler--alert-circle] text-sm shrink-0"></span>
+                                <div class="space-y-1">
+                                    <div class="font-semibold">Errores al procesar filas:</div>
+                                    <ul class="list-disc list-inside text-[11px] space-y-0.5">
+                                        {% for line_num, err_msgs in row_errors_list %}
+                                            <li>
+                                                <span class="font-semibold">Fila {{ line_num }}:</span>
+                                                {{ err_msgs|join:"; " }}
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
                             </div>
-                        </div>
-                    {% endif %}
+                        {% endif %}
 
-                    <!-- TABLA DE FILAS -->
-                    <div class="overflow-x-auto overflow-y-auto flex-1 min-h-0 border border-base-200 rounded-md">
-                        <table class="table table-xs table-zebra table-pin-rows w-full">
-                            <thead>
-                            <tr class="text-[11px] bg-base-200/70 text-base-content">
-                                <th class="w-12">#</th>
-                                <th class="w-24">Acción</th>
-                                {% for col in headers %}
-                                    <th>{{ col }}</th>
-                                {% endfor %}
-                                <th>Observaciones</th>
-                            </tr>
-                            </thead>
-                            <tbody class="text-[11px]">
-                            {% for item in preview_rows %}
-                                <tr class="hover">
-                                    <td class="font-mono text-base-content/60">{{ item.num }}</td>
-                                    <td class="whitespace-nowrap">
-                                        {% if item.row.import_type == 'new' %}
-                                            <span class="badge badge-success badge-xs">Nuevo</span>
-                                        {% elif item.row.import_type == 'update' %}
-                                            <span class="badge badge-info badge-xs">Actualizar</span>
-                                        {% elif item.row.import_type == 'skip' %}
-                                            <span class="badge badge-ghost badge-xs border-base-300">Omitir</span>
-                                        {% elif item.row.import_type == 'error' or item.row.import_type == 'invalid' %}
-                                            <span class="badge badge-error badge-xs">Error</span>
-                                        {% else %}
-                                            <span class="badge badge-ghost badge-xs">{{ item.row.import_type }}</span>
-                                        {% endif %}
-                                    </td>
-
+                        <!-- TABLA DE FILAS -->
+                        <div class="overflow-x-auto overflow-y-auto flex-1 min-h-0 border border-base-200 rounded-md">
+                            <table class="table table-xs table-zebra table-pin-rows w-full">
+                                <thead>
+                                <tr class="text-[11px] bg-base-200/70 text-base-content">
+                                    <th class="w-12">#</th>
+                                    <th class="w-24">Acción</th>
                                     {% for col in headers %}
+                                        <th>{{ col }}</th>
+                                    {% endfor %}
+                                    <th>Observaciones</th>
+                                </tr>
+                                </thead>
+                                <tbody class="text-[11px]">
+                                {% for item in preview_rows %}
+                                    <tr class="hover">
+                                        <td class="font-mono text-base-content/60">{{ item.num }}</td>
                                         <td class="whitespace-nowrap">
-                                            {% if col == 'categoria' %}
-                                                {{ item.raw.categoria|default:"—" }}
-                                            {% elif col == 'primer_nombre' %}
-                                                {{ item.raw.primer_nombre|default:"—" }}
-                                            {% elif col == 'segundo_nombre' %}
-                                                {{ item.raw.segundo_nombre|default:"—" }}
-                                            {% elif col == 'primer_apellido' %}
-                                                {{ item.raw.primer_apellido|default:"—" }}
-                                            {% elif col == 'segundo_apellido' %}
-                                                {{ item.raw.segundo_apellido|default:"—" }}
-                                            {% elif col == 'grupo' %}
-                                                {{ item.raw.grupo|default:"—" }}
-                                            {% elif col == 'observaciones' %}
-                                                {{ item.raw.observaciones|default:"—" }}
+                                            {% if item.row.import_type == 'new' %}
+                                                <span class="badge badge-success badge-xs">Nuevo</span>
+                                            {% elif item.row.import_type == 'update' %}
+                                                <span class="badge badge-info badge-xs">Actualizar</span>
+                                            {% elif item.row.import_type == 'skip' %}
+                                                <span class="badge badge-ghost badge-xs border-base-300">Omitir</span>
+                                            {% elif item.row.import_type == 'error' or item.row.import_type == 'invalid' %}
+                                                <span class="badge badge-error badge-xs">Error</span>
                                             {% else %}
-                                                —
+                                                <span class="badge badge-ghost badge-xs">{{ item.row.import_type }}</span>
                                             {% endif %}
                                         </td>
-                                    {% endfor %}
 
-                                    <td class="text-error">
-                                        {% if item.row.errors %}
-                                            {% for err in item.row.errors %}
-                                                {{ err.error }}{% if not forloop.last %}; {% endif %}
-                                            {% endfor %}
-                                        {% endif %}
-                                        {% if item.row.validation_error %}
-                                            {{ item.row.validation_error.messages|join:", " }}
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                            {% empty %}
-                                <tr>
-                                    <td colspan="{{ headers|length|add:3 }}"
-                                        class="text-center py-6 text-base-content/50">
-                                        No hay filas para mostrar en la previsualización.
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                            </tbody>
-                        </table>
+                                        {% for col in headers %}
+                                            <td class="whitespace-nowrap">
+                                                {% if col == 'categoria' %}
+                                                    {{ item.raw.categoria|default:"—" }}
+                                                {% elif col == 'primer_nombre' %}
+                                                    {{ item.raw.primer_nombre|default:"—" }}
+                                                {% elif col == 'segundo_nombre' %}
+                                                    {{ item.raw.segundo_nombre|default:"—" }}
+                                                {% elif col == 'primer_apellido' %}
+                                                    {{ item.raw.primer_apellido|default:"—" }}
+                                                {% elif col == 'segundo_apellido' %}
+                                                    {{ item.raw.segundo_apellido|default:"—" }}
+                                                {% elif col == 'grupo' %}
+                                                    {{ item.raw.grupo|default:"—" }}
+                                                {% elif col == 'observaciones' %}
+                                                    {{ item.raw.observaciones|default:"—" }}
+                                                {% else %}
+                                                    —
+                                                {% endif %}
+                                            </td>
+                                        {% endfor %}
+
+                                        <td class="text-error">
+                                            {% if item.row.errors %}
+                                                {% for err in item.row.errors %}
+                                                    {{ err.error }}{% if not forloop.last %}; {% endif %}
+                                                {% endfor %}
+                                            {% endif %}
+                                            {% if item.row.validation_error %}
+                                                {{ item.row.validation_error.messages|join:", " }}
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% empty %}
+                                    <tr>
+                                        <td colspan="{{ headers|length|add:3 }}"
+                                            class="text-center py-6 text-base-content/50">
+                                            No hay filas para mostrar en la previsualización.
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+
                     </div>
-
                 </div>
-            </div>
             {% endwith %}
         {% endif %}
     </div>

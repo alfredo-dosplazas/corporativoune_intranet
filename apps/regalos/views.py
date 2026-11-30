@@ -1602,6 +1602,16 @@ class InvitadoImportView(
             c['nombre'] for c in self.get_campos_importacion()['columnas']
         ]
 
+        resource = InvitadoResource(evento=self.evento)
+        result = resource.import_data(dataset, dry_run=False, raise_errors=False)
+
+        base_errors_list = [str(err.error) for err in result.base_errors]
+        invalid_rows_list = [(r.number, r.error_dict) for r in result.invalid_rows]
+        row_errors_list = [
+            (line, [str(e.error) for e in errs])
+            for line, errs in result.row_errors()
+        ]
+
         return render(
             request,
             self.template_name,
@@ -1612,6 +1622,9 @@ class InvitadoImportView(
                 tmp_file_path=saved_path,
                 preview_mode=True,
                 preview_rows=preview_rows,
+                base_errors_list=base_errors_list,
+                invalid_rows_list=invalid_rows_list,
+                row_errors_list=row_errors_list,
             )
         )
 

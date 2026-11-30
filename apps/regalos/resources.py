@@ -45,7 +45,8 @@ class RegaloResource(resources.ModelResource):
         model = Regalo
         fields = ("id", "evento", "numero", "nombre", "destacado", "categoria")
         export_order = fields
-        import_id_fields = ("evento", "numero")
+        # Solo campos presentes en el archivo; el alcance por evento se fuerza en get_instance
+        import_id_fields = ("numero",)
 
     def __init__(self, evento=None, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -58,6 +59,19 @@ class RegaloResource(resources.ModelResource):
         if self.evento:
             instance.evento = self.evento
         return instance
+
+    def get_instance(self, instance_loader, row):
+        if not self.evento:
+            return super().get_instance(instance_loader, row)
+
+        numero = row.get("numero")
+        if numero in (None, ""):
+            return None
+
+        return Regalo.objects.filter(
+            evento=self.evento,
+            numero=numero,
+        ).first()
 
     def before_import_row(self, row, **kwargs):
         if self.evento:
@@ -102,8 +116,8 @@ class InvitadoResource(resources.ModelResource):
             "categoria",
         )
         export_order = fields
+        # Solo campos presentes en el archivo; el alcance por evento se fuerza en get_instance
         import_id_fields = (
-            "evento",
             "primer_nombre",
             "segundo_nombre",
             "primer_apellido",
