@@ -100,12 +100,12 @@ class InvitadoResource(resources.ModelResource):
             'categoria',
         )
         export_order = fields
-        # Solo campos presentes en el archivo (no incluir 'evento' ni 'id')
         import_id_fields = (
             'primer_nombre',
             'segundo_nombre',
             'primer_apellido',
             'segundo_apellido',
+            'evento'
         )
 
     def __init__(self, evento=None, *args, **kwargs):
