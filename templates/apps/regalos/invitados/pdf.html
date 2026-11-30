@@ -99,12 +99,21 @@
         }
 
         .guest-name {
-            font-size: 9.5pt;
+            font-size: 9pt;
             font-weight: bold;
             color: #ffffff;
             line-height: 1.15;
-            max-height: 11mm;
+            max-height: 10mm;
             overflow: hidden;
+        }
+
+        .guest-desc {
+            font-size: 5.5pt;
+            line-height: 1.15;
+            margin-top: 0.8mm;
+            max-height: 4.5mm;
+            overflow: hidden;
+            opacity: 0.92;
         }
 
         .footer-cell {
@@ -179,6 +188,12 @@
                                                      style="color: {{ item.text_color|default:'#0f172a' }};">
                                                     {{ item.invitado.nombre_completo }}
                                                 </div>
+                                                {% if item.categoria_descripcion %}
+                                                    <div class="guest-desc"
+                                                         style="color: {{ item.subtext_color|default:'#334155' }};">
+                                                        {{ item.categoria_descripcion }}
+                                                    </div>
+                                                {% endif %}
                                             </td>
                                         </tr>
                                         <tr>

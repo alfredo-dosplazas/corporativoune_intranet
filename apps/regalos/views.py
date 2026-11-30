@@ -1677,12 +1677,17 @@ class InvitadoPDFView(
                     getattr(categoria, 'nombre', None)
                     or (str(categoria) if categoria else '')
             )
+            categoria_descripcion = (
+                (getattr(categoria, 'descripcion', None) or '').strip()
+                if categoria else ''
+            )
             raw_color = getattr(categoria, 'color', None) if categoria else None
             paleta = generar_paleta_pastel_impresion(raw_color, default_hex='#0284c7')
 
             items.append({
                 'invitado': invitado,
                 'categoria_nombre': categoria_nombre,
+                'categoria_descripcion': categoria_descripcion,
                 'color': paleta['bg'],
                 'border_color': paleta['border'],
                 'text_color': paleta['text'],
