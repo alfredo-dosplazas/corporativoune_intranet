@@ -21538,6 +21538,20 @@
       }
     }
   }
+  .sm\:textarea-sm {
+    @media (width >= 40rem) {
+      @layer daisyui.l1.l2 {
+        font-size: max(var(--font-size, 0.75rem), 0.75rem);
+      }
+    }
+  }
+  .sm\:textarea-sm {
+    @media (width >= 40rem) {
+      @layer daisyui.l1.l2 {
+        font-size: max(var(--font-size, 0.75rem), 0.75rem);
+      }
+    }
+  }
   .sm\:opacity-100 {
     @media (width >= 40rem) {
       opacity: 100%;

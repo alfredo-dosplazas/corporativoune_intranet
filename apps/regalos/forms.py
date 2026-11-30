@@ -42,6 +42,7 @@ class CategoriaRegaloForm(forms.ModelForm):
         model = CategoriaRegalo
         fields = [
             'nombre',
+            'descripcion',
             'color',
         ]
         widgets = {
@@ -52,6 +53,10 @@ class CategoriaRegaloForm(forms.ModelForm):
             'nombre': forms.TextInput(attrs={
                 'class': 'input input-xs sm:input-sm w-full bg-base-100 border-base-300'
             }),
+            'descripcion': forms.Textarea(attrs={
+                'rows': 5,
+                'class': 'textarea textarea-xs sm:textarea-sm w-full bg-base-100 border-base-300'
+            })
         }
 
     def __init__(self, *args, **kwargs):

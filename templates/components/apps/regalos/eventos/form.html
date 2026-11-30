@@ -81,6 +81,14 @@
                         </td>
                         <td class="py-3 px-3 text-center">
                             <div class="flex justify-center items-center">
+                                {{ cat_form.descripcion }}
+                            </div>
+                            {% if cat_form.descripcion.errors %}
+                                <label class="label text-error text-[10px] p-0 mt-1">{{ cat_form.descripcion.errors.0 }}</label>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-3 text-center">
+                            <div class="flex justify-center items-center">
                                 {{ cat_form.color }}
                             </div>
                             {% if cat_form.color.errors %}
@@ -115,6 +123,15 @@
                            id="id_{{ Categoria.prefix }}-__prefix__-nombre"
                            class="input input-sm w-full bg-base-100 border-base-300" placeholder="Nombre de categoría"
                            maxlength="100">
+                </td>
+                <td class="py-3 px-3">
+                    <div class="flex justify-center items-center">
+                        <textarea name="{{ Categoria.prefix }}-__prefix__-descripcion"
+                                  id="id_{{ Categoria.prefix }}-__prefix__-descripcion" cols="30" rows="5"
+                                  class="textarea w-full" placeholder="Descripción"
+                        >
+                        </textarea>
+                    </div>
                 </td>
                 <td class="py-3 px-3 text-center">
                     <div class="flex justify-center items-center">

@@ -90,6 +90,7 @@ class Evento(models.Model):
 class CategoriaRegalo(models.Model):
     evento = models.ForeignKey(Evento, on_delete=models.CASCADE, related_name='categorias', verbose_name="Evento")
     nombre = models.CharField(max_length=100, verbose_name="Nombre de Categoría")
+    descripcion = models.TextField(blank=True, null=True)
     color = models.CharField(max_length=50, default="#3b82f6",
                              verbose_name="Color Identificador (Hex o Nombre)")
 
