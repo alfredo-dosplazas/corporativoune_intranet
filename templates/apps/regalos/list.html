@@ -75,23 +75,8 @@
                             </a>
                         </li>
                         <li>
-                            <a href="{% querystring "_export"="xls" %}" target="_blank">
+                            <a href="{% url "regalos:export" evento.slug %}" target="_blank">
                                 <span class="icon-[tabler--file-spreadsheet]"></span> Excel
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{% url 'regalos:pantalla_gigante' evento.slug %}" target="_blank">
-                                Ver pantalla de regalos
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{% url 'regalos:canjeados' evento.slug %}" target="_blank">
-                                Ver regalos canjeados
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{% url 'regalos:canjear_regalo' evento.slug %}" target="_blank">
-                                Canjear Regalo
                             </a>
                         </li>
                     </ul>

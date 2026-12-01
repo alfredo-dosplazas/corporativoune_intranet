@@ -1,13 +1,77 @@
 import colorsys
 import re
-from django.urls import reverse
-from django.utils.html import format_html
-from django.utils.safestring import mark_safe
-from django_tables2 import tables, LinkColumn, A, BooleanColumn, CheckBoxColumn
 
-from apps.core.tables import TableWithActions
-from apps.regalos.models import Regalo, Evento, Invitado
+CSS_NAMED_COLORS = {
+    "red": "FF0000",
+    "blue": "3B82F6",
+    "green": "009900",
+    "yellow": "FFFF00",
+    "orange": "F25C05",
+    "purple": "A855F7",
+    "pink": "EC4899",
+    "cyan": "00B0F0",
+    "teal": "14B8A6",
+    "indigo": "6366F1",
+    "gray": "767171",
+    "grey": "767171",
+}
 
+
+def normalizar_hex6(color_valor: str | None, default_hex: str = "0284C7") -> str:
+    """Devuelve 6 caracteres hexadecimales en mayúsculas (sin #), p. ej. '00B0F0'."""
+    raw = (color_valor or "").strip().lstrip("#")
+    if len(raw) == 3 and re.fullmatch(r"[0-9a-fA-F]{3}", raw):
+        return "".join(c * 2 for c in raw).upper()
+    if len(raw) == 6 and re.fullmatch(r"[0-9a-fA-F]{6}", raw):
+        return raw.upper()
+    named = CSS_NAMED_COLORS.get(raw.lower())
+    if named:
+        return named
+    return default_hex.lstrip("#").upper()
+
+
+def generar_paleta_categoria(hex_color: str | None, default_hex: str = "#0284c7") -> dict[str, str]:
+    """
+    Usa el color sólido real de la categoría y calcula el color de letra
+    (negro o blanco) con mayor contraste según luminancia relativa WCAG.
+    Incluye formatos #RRGGBB (HTML/PDF) y FFRRGGBB (openpyxl/Excel).
+    """
+    hex6 = normalizar_hex6(hex_color, default_hex=default_hex)
+    r = int(hex6[0:2], 16) / 255.0
+    g = int(hex6[2:4], 16) / 255.0
+    b = int(hex6[4:6], 16) / 255.0
+
+    # Borde ligeramente más oscuro del mismo tono para delimitar la tarjeta PDF
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    br, bg, bb = colorsys.hls_to_rgb(h, max(0.15, l * 0.78), s)
+    border_hex6 = f"{round(br * 255):02X}{round(bg * 255):02X}{round(bb * 255):02X}"
+
+    def channel_lum(c: float) -> float:
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    luminance = (
+        0.2126 * channel_lum(r)
+        + 0.7152 * channel_lum(g)
+        + 0.0722 * channel_lum(b)
+    )
+
+    # Umbral exacto de contraste WCAG (sqrt(1.05 * 0.05) - 0.05 ≈ 0.179)
+    if luminance > 0.179:
+        text_hex6 = "000000"
+        subtext_hex6 = "1E293B"
+    else:
+        text_hex6 = "FFFFFF"
+        subtext_hex6 = "F1F5F9"
+
+    return {
+        "bg": f"#{hex6.lower()}",
+        "border": f"#{border_hex6.lower()}",
+        "text": f"#{text_hex6.lower()}",
+        "subtext": f"#{subtext_hex6.lower()}",
+        # Formatos ARGB para openpyxl (Excel)
+        "excel_bg": f"FF{hex6}",
+        "excel_text": f"FF{text_hex6}",
+    }
 
 def _hex_a_rgb(color_str: str):
     if not color_str:

@@ -46,7 +46,7 @@ from apps.core.mixins.title import PageTitleMixin
 from apps.codigos_qr.utils import generar_qr_base64
 from apps.regalos.forms import RegaloForm, EventoForm, InvitadoForm, ImportarRegalosForm, \
     ImportarInvitadoForm
-from apps.regalos.helpers import generar_paleta_pastel_impresion
+from apps.regalos.helpers import generar_paleta_pastel_impresion, generar_paleta_categoria
 from apps.regalos.inlines import CategoriaRegaloInline
 from apps.regalos.mixins import SedePermissionMixin
 from apps.regalos.models import Regalo, Evento, Invitado, CorridaSorteo
@@ -57,6 +57,7 @@ from apps.regalos.tasks import procesar_y_notificar_sorteo_task
 from apps.whatsapp.tasks import enviar_qr_invitado_task
 
 logger = logging.getLogger(__name__)
+
 
 class RegaloModuloView(
     PermissionRequiredMixin,
@@ -344,6 +345,115 @@ class RegaloImportView(
             {'title': self.evento, 'url': reverse('regalos:list', args=[self.evento.slug])},
             {'title': 'Importar Regalos'},
         ]
+
+
+COLUMNAS_EXPORTACION_REGALOS = [
+    "codigo_qr",
+    "categoria",
+    "numero",
+    "nombre",
+    "destacado",
+    "canjeado",
+    "fecha_canje",
+    "ganador_nombre",
+    "ganador_qr",
+    "ganador_grupo",
+    "ganador_telefono",
+]
+
+
+class RegalosExportarExcelView(View):
+    def get(self, request, evento_slug: str):
+        evento = get_object_or_404(Evento, slug=evento_slug)
+
+        regalos = (
+            Regalo.objects.filter(evento=evento)
+            .select_related("categoria", "invitado")
+            .order_by("numero", "id")
+        )
+
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Regalos"
+
+        header_fill = PatternFill(start_color="FF1E293B", end_color="FF1E293B", fill_type="solid")
+        header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFFFF")
+        header_alignment = Alignment(horizontal="left", vertical="center")
+
+        ws.append(COLUMNAS_EXPORTACION_REGALOS)
+        ws.row_dimensions[1].height = 24
+
+        for col_idx in range(1, len(COLUMNAS_EXPORTACION_REGALOS) + 1):
+            cell = ws.cell(row=1, column=col_idx)
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = header_alignment
+
+        row_font = Font(name="Calibri", size=10, color="FF0F172A")
+        row_alignment = Alignment(horizontal="left", vertical="center", wrap_text=False)
+        fill_cache: dict[str, PatternFill] = {}
+
+        for reg in regalos:
+            ganador = reg.invitado
+            nombre_ganador = (
+                ganador.nombre_completo
+                if ganador
+                else (reg.ganador_nombre or "")
+            )
+
+            valores = [
+                str(reg.codigo_qr) if reg.codigo_qr else "",
+                reg.categoria.nombre if reg.categoria else "",
+                reg.numero,
+                reg.nombre or "",
+                "Sí" if reg.destacado else "No",
+                "Sí" if reg.canjeado else "No",
+                _excel_datetime(reg.fecha_canje),
+                nombre_ganador,
+                str(ganador.codigo_qr) if ganador and ganador.codigo_qr else "",
+                ganador.grupo if ganador and ganador.grupo else "",
+                ganador.telefono if ganador and ganador.telefono else "",
+            ]
+            ws.append(valores)
+            fila_actual = ws.max_row
+            ws.row_dimensions[fila_actual].height = 20
+
+            color_raw = reg.categoria.color if reg.categoria else None
+            argb = _color_pastel_argb(color_raw)
+            row_fill = None
+            if argb:
+                if argb not in fill_cache:
+                    fill_cache[argb] = PatternFill(start_color=argb, end_color=argb, fill_type="solid")
+                row_fill = fill_cache[argb]
+
+            for col_idx in range(1, len(COLUMNAS_EXPORTACION_REGALOS) + 1):
+                cell = ws.cell(row=fila_actual, column=col_idx)
+                cell.font = row_font
+                cell.alignment = row_alignment
+                if col_idx == 7 and cell.value:
+                    cell.number_format = "yyyy-mm-dd hh:mm:ss"
+                if row_fill:
+                    cell.fill = row_fill
+
+        # Congelar encabezado, activar autofiltro y ajustar ancho de columnas
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = f"A1:{get_column_letter(len(COLUMNAS_EXPORTACION_REGALOS))}{ws.max_row}"
+
+        for col_idx, col_name in enumerate(COLUMNAS_EXPORTACION_REGALOS, start=1):
+            max_len = len(col_name)
+            for row_idx in range(2, ws.max_row + 1):
+                val = ws.cell(row=row_idx, column=col_idx).value
+                if val:
+                    max_len = max(max_len, len(str(val)))
+            ws.column_dimensions[get_column_letter(col_idx)].width = min(max_len + 4, 45)
+
+        nombre_archivo = f"regalos_{slugify(evento.slug) or evento.pk}.xlsx"
+        response = HttpResponse(
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        response["Content-Disposition"] = f'attachment; filename="{nombre_archivo}"'
+        wb.save(response)
+        return response
 
 
 class RegaloCreateView(
@@ -1539,6 +1649,7 @@ CSS_NAMED_COLORS = {
     "grey": "6B7280",
 }
 
+
 def _excel_datetime(dt):
     """Convierte cualquier datetime o time (aware o naive) a naive en hora local para openpyxl."""
     if not dt:
@@ -1615,9 +1726,9 @@ class InvitadosExportarExcelView(View):
             cell.font = header_font
             cell.alignment = header_alignment
 
-        row_font = Font(name="Calibri", size=10, color="FF0F172A")
+        default_font = Font(name="Calibri", size=10, color="FF0F172A")
         row_alignment = Alignment(horizontal="left", vertical="center", wrap_text=False)
-        fill_cache: dict[str, PatternFill] = {}
+        style_cache: dict[str, tuple[PatternFill, Font]] = {}
 
         for inv in invitados:
             valores = [
@@ -1639,12 +1750,22 @@ class InvitadosExportarExcelView(View):
             ws.row_dimensions[fila_actual].height = 20
 
             color_raw = inv.categoria.color if inv.categoria else None
-            argb = _color_pastel_argb(color_raw)
             row_fill = None
-            if argb:
-                if argb not in fill_cache:
-                    fill_cache[argb] = PatternFill(start_color=argb, end_color=argb, fill_type="solid")
-                row_fill = fill_cache[argb]
+            row_font = default_font
+
+            if color_raw:
+                paleta = generar_paleta_categoria(color_raw)
+                cache_key = paleta["excel_bg"]
+                if cache_key not in style_cache:
+                    style_cache[cache_key] = (
+                        PatternFill(
+                            start_color=paleta["excel_bg"],
+                            end_color=paleta["excel_bg"],
+                            fill_type="solid",
+                        ),
+                        Font(name="Calibri", size=10, color=paleta["excel_text"]),
+                    )
+                row_fill, row_font = style_cache[cache_key]
 
             for col_idx in range(1, len(COLUMNAS_IMPORTACION) + 1):
                 cell = ws.cell(row=fila_actual, column=col_idx)
@@ -1955,7 +2076,7 @@ class InvitadoPDFView(
                 if categoria else ''
             )
             raw_color = getattr(categoria, 'color', None) if categoria else None
-            paleta = generar_paleta_pastel_impresion(raw_color, default_hex='#0284c7')
+            paleta = generar_paleta_categoria(raw_color, default_hex='#0284c7')
 
             items.append({
                 'invitado': invitado,

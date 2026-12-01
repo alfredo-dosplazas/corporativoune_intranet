@@ -35,6 +35,7 @@ urlpatterns = [
     path('lista/<slug:evento_slug>/', views.RegaloListView.as_view(), name='list'),
     path('crear/<slug:evento_slug>/', views.RegaloCreateView.as_view(), name='create'),
     path('importar/<slug:evento_slug>/', views.RegaloImportView.as_view(), name='import_regalos'),
+    path('exportar/<slug:evento_slug>/', views.RegalosExportarExcelView.as_view(), name='export'),
     path('pdf/<slug:evento_slug>/', views.RegaloPDFView.as_view(), name='pdf'),
 
     path('detalle/<int:pk>/', views.RegaloListView.as_view(), name='detail'),
