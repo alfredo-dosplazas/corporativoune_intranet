@@ -1464,6 +1464,14 @@ CSS_NAMED_COLORS = {
     "grey": "6B7280",
 }
 
+def _excel_datetime(dt):
+    """Convierte un datetime aware de Django a naive en hora local para openpyxl."""
+    if not dt:
+        return ""
+    if timezone.is_aware(dt):
+        dt = timezone.localtime(dt)
+    return dt.replace(tzinfo=None)
+
 
 def _color_pastel_argb(color_valor: str | None) -> str | None:
     """
@@ -1534,7 +1542,7 @@ class InvitadosExportarExcelView(View):
 
         for inv in invitados:
             valores = [
-                inv.codigo_qr or "",
+                str(inv.codigo_qr) if inv.codigo_qr else "",
                 inv.categoria.nombre if inv.categoria else "",
                 inv.primer_nombre or "",
                 inv.segundo_nombre or "",
@@ -1543,9 +1551,9 @@ class InvitadosExportarExcelView(View):
                 inv.grupo or "",
                 inv.observaciones or "",
                 inv.telefono or "",
-                inv.qr_enviado_en or "",
-                inv.confirmacion_recibida or "",
-                inv.confirmacion_recibida_en or "",
+                _excel_datetime(inv.qr_enviado_en),
+                "Sí" if inv.confirmacion_recibida else "No",
+                _excel_datetime(inv.confirmacion_recibida_en),
             ]
             ws.append(valores)
             fila_actual = ws.max_row
@@ -1563,6 +1571,8 @@ class InvitadosExportarExcelView(View):
                 cell = ws.cell(row=fila_actual, column=col_idx)
                 cell.font = row_font
                 cell.alignment = row_alignment
+                if col_idx in (10, 12) and cell.value:
+                    cell.number_format = "yyyy-mm-dd hh:mm:ss"
                 if row_fill:
                     cell.fill = row_fill
 
