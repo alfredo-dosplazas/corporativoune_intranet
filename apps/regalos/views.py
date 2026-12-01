@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 import os
 import random
 import re
@@ -55,6 +56,7 @@ from apps.regalos.tables import RegaloTable, EventoTable, InvitadoTable
 from apps.regalos.tasks import procesar_y_notificar_sorteo_task
 from apps.whatsapp.tasks import enviar_qr_invitado_task
 
+logger = logging.getLogger(__name__)
 
 class RegaloModuloView(
     PermissionRequiredMixin,
@@ -760,71 +762,151 @@ class ProcesarCanjeApiView(View):
     async def post(self, request, evento_slug):
         evento = await sync_to_async(get_object_or_404)(Evento, slug=evento_slug)
 
-        invitado_qr = request.POST.get('invitado_qr')
-        regalo_qr = request.POST.get('regalo_qr')
+        invitado_qr = (request.POST.get('invitado_qr') or '').strip()
+        regalo_qr = (request.POST.get('regalo_qr') or '').strip()
 
         if not invitado_qr or not regalo_qr:
-            return JsonResponse({'status': 'error', 'message': 'Faltan datos de escaneo (Invitado o Regalo).'},
-                                status=400)
+            return JsonResponse(
+                {'status': 'error', 'message': 'Faltan datos de escaneo (Invitado o Regalo).'},
+                status=400,
+            )
 
         # 1. Buscar y validar al invitado
-        invitado = await sync_to_async(Invitado.objects.filter(evento=evento, codigo_qr=invitado_qr).first)()
+        invitado = await sync_to_async(
+            Invitado.objects.filter(evento=evento, codigo_qr=invitado_qr).first
+        )()
         if not invitado:
             return JsonResponse(
                 {'status': 'error', 'message': 'No se encontró ningún invitado con ese código QR o identificación.'},
-                status=404)
+                status=404,
+            )
 
         # 2. VALIDACIÓN ANTI-DUPLICADOS
         regalo_previo = await sync_to_async(
-            Regalo.objects.filter(evento=evento, invitado=invitado, canjeado=True).first)()
+            Regalo.objects.filter(evento=evento, invitado=invitado, canjeado=True).first
+        )()
         if regalo_previo:
-            return JsonResponse({
-                'status': 'error',
-                'message': f'¡El invitado "{invitado.nombre_completo}" ya canjeó un regalo anteriormente (Premio #{regalo_previo.numero}: {regalo_previo.nombre}). No se permiten canjes duplicados.'
-            }, status=400)
+            return JsonResponse(
+                {
+                    'status': 'error',
+                    'message': (
+                        f'¡El invitado "{invitado.nombre_completo}" ya canjeó un regalo anteriormente '
+                        f'(Premio #{regalo_previo.numero}: {regalo_previo.nombre}). '
+                        f'No se permiten canjes duplicados.'
+                    ),
+                },
+                status=400,
+            )
 
         # 3. Buscar y validar el regalo/boleto
-        regalo = await sync_to_async(Regalo.objects.filter(evento=evento, codigo_qr=regalo_qr).first)()
+        regalo = await sync_to_async(
+            Regalo.objects.filter(evento=evento, codigo_qr=regalo_qr).first
+        )()
         if not regalo:
             return JsonResponse(
                 {'status': 'error', 'message': 'El código de boleto o regalo escaneado no es válido para este evento.'},
-                status=404)
+                status=404,
+            )
 
         if regalo.canjeado:
-            return JsonResponse({
-                'status': 'error',
-                'message': f'El regalo #{regalo.numero} ({regalo.nombre}) ya fue canjeado previamente por {regalo.ganador_nombre}.'
-            }, status=400)
+            return JsonResponse(
+                {
+                    'status': 'error',
+                    'message': f'El regalo #{regalo.numero} ({regalo.nombre}) ya fue canjeado previamente por {regalo.ganador_nombre}.',
+                },
+                status=400,
+            )
 
-        # 4. Registrar el canje en base de datos
+        # 4. Registrar el canje en base de datos y construir payload de pantalla en contexto síncrono
         def registrar_canje_manual():
-            regalo.invitado = invitado
-            regalo.ganador_nombre = invitado.nombre_completo
-            regalo.canjeado = True
-            regalo.fecha_canje = timezone.now()
-            regalo.save()
+            with transaction.atomic():
+                regalo_lock = Regalo.objects.select_for_update().filter(pk=regalo.pk, evento=evento).first()
+                invitado_lock = Invitado.objects.select_for_update().filter(pk=invitado.pk, evento=evento).first()
 
-            invitado.asistio = True
-            invitado.save()
-            return list(Regalo.objects.filter(evento=evento, canjeado=True).order_by('-fecha_canje')[:6])
+                if not regalo_lock or not invitado_lock:
+                    return {'error': 'No se pudo bloquear el registro para el canje.', 'status_code': 404}
 
-        regalos_entregados = await sync_to_async(registrar_canje_manual)()
+                if regalo_lock.canjeado:
+                    return {
+                        'error': (
+                            f'El regalo #{regalo_lock.numero} ({regalo_lock.nombre}) ya fue canjeado '
+                            f'previamente por {regalo_lock.ganador_nombre}.'
+                        ),
+                        'status_code': 400,
+                    }
+
+                if Regalo.objects.filter(evento=evento, invitado=invitado_lock, canjeado=True).exists():
+                    return {
+                        'error': (
+                            f'¡El invitado "{invitado_lock.nombre_completo}" ya canjeó un regalo anteriormente. '
+                            f'No se permiten canjes duplicados.'
+                        ),
+                        'status_code': 400,
+                    }
+
+                ahora = timezone.now()
+                regalo_lock.invitado = invitado_lock
+                regalo_lock.ganador_nombre = invitado_lock.nombre_completo
+                regalo_lock.canjeado = True
+                regalo_lock.fecha_canje = ahora
+                regalo_lock.save()
+
+                invitado_lock.asistio = True
+                invitado_lock.save()
+
+                regalos_entregados = list(
+                    Regalo.objects.filter(evento=evento, canjeado=True)
+                    .select_related('invitado')
+                    .order_by('-fecha_canje')[:6]
+                )
+
+                historial = [
+                    {
+                        'id': r.id,
+                        'ganador': r.ganador_nombre or 'Sin Nombre',
+                        'premio': r.nombre,
+                        'numero': f"{r.numero:03d}",
+                        'destacado': r.destacado,
+                        'imagen_url': r.imagen.url if r.imagen else None,
+                        'invitado_foto_url': (
+                            r.invitado.foto.url
+                            if r.invitado and getattr(r.invitado, 'foto', None)
+                            else None
+                        ),
+                    }
+                    for r in regalos_entregados
+                ]
+
+                ultimo_ganador = {
+                    'id': regalo_lock.id,
+                    'ganador': regalo_lock.ganador_nombre,
+                    'premio': regalo_lock.nombre,
+                    'numero': f"{regalo_lock.numero:03d}",
+                    'imagen_url': regalo_lock.imagen.url if regalo_lock.imagen else None,
+                    'destacado': regalo_lock.destacado,
+                    'invitado_foto_url': (
+                        invitado_lock.foto.url
+                        if getattr(invitado_lock, 'foto', None)
+                        else None
+                    ),
+                }
+
+                return {
+                    'ultimo_ganador': ultimo_ganador,
+                    'historial': historial,
+                    'ganador_nombre': invitado_lock.nombre_completo,
+                    'premio_nombre': regalo_lock.nombre,
+                    'numero_str': f"{regalo_lock.numero:03d}",
+                }
+
+        resultado = await sync_to_async(registrar_canje_manual)()
+        if 'error' in resultado:
+            return JsonResponse(
+                {'status': 'error', 'message': resultado['error']},
+                status=resultado['status_code'],
+            )
 
         # 5. Notificar por WebSocket de forma asíncrona
-        historial_data = [
-            {
-                'id': r.id,
-                'ganador': r.ganador_nombre or 'Sin Nombre',
-                'premio': r.nombre,
-                'numero': f"{r.numero:03d}",
-                'destacado': r.destacado,
-                'imagen_url': r.imagen.url if r.imagen else None,
-                'invitado_foto_url': r.invitado.foto.url if r.invitado and hasattr(r.invitado,
-                                                                                   'foto') and r.invitado.foto else None,
-            }
-            for r in regalos_entregados
-        ]
-
         try:
             channel_layer = get_channel_layer()
             if channel_layer:
@@ -832,30 +914,22 @@ class ProcesarCanjeApiView(View):
                     f"pantalla_evento_{evento_slug}",
                     {
                         "type": "notificar_nuevo_ganador",
-                        "ultimo_ganador": {
-                            'id': regalo.id,
-                            'ganador': regalo.ganador_nombre,
-                            'premio': regalo.nombre,
-                            'numero': f"{regalo.numero:03d}",
-                            'imagen_url': regalo.imagen.url if regalo.imagen else None,
-                            'destacado': regalo.destacado,
-                            'invitado_foto_url': regalo.invitado.foto.url if regalo.invitado and hasattr(
-                                regalo.invitado,
-                                'foto') and regalo.invitado.foto else None,
-                        },
-                        "historial": historial_data
-                    }
+                        "ultimo_ganador": resultado['ultimo_ganador'],
+                        "historial": resultado['historial'],
+                    },
                 )
         except Exception as e:
-            print(f"Error al notificar por WebSocket: {e}")
+            logger.exception("Error al notificar por WebSocket: %s", e)
 
-        return JsonResponse({
-            'status': 'success',
-            'message': f'¡Canje exitoso para {invitado.nombre_completo}!',
-            'ganador': invitado.nombre_completo,
-            'premio': regalo.nombre,
-            'numero': f"{regalo.numero:03d}"
-        })
+        return JsonResponse(
+            {
+                'status': 'success',
+                'message': f"¡Canje exitoso para {resultado['ganador_nombre']}!",
+                'ganador': resultado['ganador_nombre'],
+                'premio': resultado['premio_nombre'],
+                'numero': resultado['numero_str'],
+            }
+        )
 
 
 import json
