@@ -1465,12 +1465,16 @@ CSS_NAMED_COLORS = {
 }
 
 def _excel_datetime(dt):
-    """Convierte un datetime aware de Django a naive en hora local para openpyxl."""
+    """Convierte cualquier datetime o time (aware o naive) a naive en hora local para openpyxl."""
     if not dt:
         return ""
-    if timezone.is_aware(dt):
-        dt = timezone.localtime(dt)
-    return dt.replace(tzinfo=None)
+    if isinstance(dt, datetime):
+        if timezone.is_aware(dt):
+            dt = timezone.localtime(dt)
+        return dt.replace(tzinfo=None)
+    if isinstance(dt, time):
+        return dt.replace(tzinfo=None)
+    return dt
 
 
 def _color_pastel_argb(color_valor: str | None) -> str | None:
