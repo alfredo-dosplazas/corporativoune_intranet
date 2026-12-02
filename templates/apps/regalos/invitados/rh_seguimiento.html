@@ -1,0 +1,182 @@
+{% load django_tables2 %}
+
+<c-layouts.app>
+    <c-slot name="header">
+        <!-- BARRA DE ACCIONES Y FILTROS -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+
+            <!-- TÍTULO DE LA VISTA -->
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="icon-[tabler--users-check] text-primary text-base"></span>
+                <div>
+                    <h1 class="font-bold text-xs sm:text-sm text-base-content tracking-tight leading-tight">
+                        Seguimiento RH · Asistencia y Regalos
+                    </h1>
+                    <p class="text-[10px] text-base-content/60 leading-tight">
+                        {{ evento.nombre }}
+                    </p>
+                </div>
+            </div>
+
+            <!-- BUSCADOR + FILTRO CATEGORÍA + EXPORTAR -->
+            <div class="flex items-center gap-2 flex-1 justify-end max-w-2xl">
+
+                <form method="get" action="" id="rh-search-form" class="flex items-center gap-2 flex-1 max-w-md">
+                    {% for key, value in request.GET.items %}
+                        {% if key != 'q' and key != 'page' and value %}
+                            <input type="hidden" name="{{ key }}" value="{{ value }}">
+                        {% endif %}
+                    {% endfor %}
+
+                    <div class="relative flex-1 flex items-center">
+                        <span class="absolute left-2.5 text-base-content/40 pointer-events-none z-10">
+                            <span class="icon-[tabler--search] text-xs block"></span>
+                        </span>
+                        <input
+                                type="text"
+                                name="q"
+                                value="{{ request.GET.q|default:'' }}"
+                                placeholder="Buscar colaborador o QR..."
+                                class="input input-xs w-full pl-7 pr-3 bg-base-100 border-base-300 focus:border-primary focus:outline-none text-xs rounded-md h-7"
+                        />
+                    </div>
+
+                    {% if categorias %}
+                        <select
+                                name="categoria"
+                                onchange="this.form.submit()"
+                                class="select select-xs bg-base-100 border-base-300 focus:border-primary text-xs rounded-md h-7 min-h-0 max-w-36"
+                        >
+                            <option value="">Todas las categorías</option>
+                            {% for cat in categorias %}
+                                <option value="{{ cat.pk }}"
+                                        {% if categoria_filtro|stringformat:"s" == cat.pk|stringformat:"s" %}selected{% endif %}>
+                                    {{ cat.nombre }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    {% endif %}
+                </form>
+
+                <!-- BOTÓN EXPORTAR EXCEL -->
+                <a href="{% url 'regalos:invitados__export' evento.slug %}"
+                   target="_blank"
+                   class="btn btn-ghost btn-xs h-7 min-h-0 px-2 border border-base-300 bg-base-100 text-xs gap-1 shrink-0"
+                   title="Exportar padrón a Excel">
+                    <span class="icon-[tabler--file-spreadsheet] text-xs text-success"></span>
+                    <span class="hidden sm:inline">Excel</span>
+                </a>
+
+                <!-- TOTAL EN TABLA -->
+                <div class="hidden sm:flex items-center gap-1 border-l border-base-300 pl-2 text-xs text-base-content/60 shrink-0">
+                    <span class="text-[11px] whitespace-nowrap">
+                        Mostrando <span
+                            class="font-bold text-base-content">{{ table.page.paginator.count|default:total_invitados }}</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTADORES CLICABLES DE RH -->
+        <div class="flex items-center gap-1.5 flex-wrap pt-2 border-t border-base-200/70 mt-2 text-xs">
+            <a href="{% querystring 'estado'='' 'page'='' %}"
+               class="btn btn-xs h-6 min-h-0 px-2.5 gap-1.5 rounded-md {% if not estado_filtro %}btn-primary{% else %}btn-ghost border border-base-300 bg-base-100 font-normal{% endif %}">
+                <span>Total</span>
+                <span class="badge badge-xs {% if not estado_filtro %}badge-neutral{% else %}badge-ghost{% endif %}">{{ total_invitados }}</span>
+            </a>
+
+            <a href="{% querystring 'estado'='escaneado' 'page'='' %}"
+               class="btn btn-xs h-6 min-h-0 px-2.5 gap-1.5 rounded-md {% if estado_filtro == 'escaneado' %}btn-success text-success-content{% else %}btn-ghost border border-base-300 bg-base-100 font-normal{% endif %}">
+                <span class="icon-[tabler--qrcode] text-xs"></span>
+                <span>Ya escanearon</span>
+                <span class="badge badge-xs badge-success badge-outline">{{ total_escaneados }}</span>
+            </a>
+
+            <a href="{% querystring 'estado'='faltante' 'page'='' %}"
+               class="btn btn-xs h-6 min-h-0 px-2.5 gap-1.5 rounded-md {% if estado_filtro == 'faltante' %}btn-warning text-warning-content{% else %}btn-ghost border border-base-300 bg-base-100 font-normal{% endif %}">
+                <span class="icon-[tabler--clock-hour-4] text-xs"></span>
+                <span>Faltan por escanear</span>
+                <span class="badge badge-xs badge-warning badge-outline">{{ total_faltantes }}</span>
+            </a>
+
+            <a href="{% querystring 'estado'='con_regalo' 'page'='' %}"
+               class="btn btn-xs h-6 min-h-0 px-2.5 gap-1.5 rounded-md {% if estado_filtro == 'con_regalo' %}btn-info text-info-content{% else %}btn-ghost border border-base-300 bg-base-100 font-normal{% endif %}">
+                <span class="icon-[tabler--gift] text-xs"></span>
+                <span>Con regalo</span>
+                <span class="badge badge-xs badge-info badge-outline">{{ total_con_regalo }}</span>
+            </a>
+
+            {% if estado_filtro or categoria_filtro or request.GET.q %}
+                <a href="{% url 'regalos:invitados__rh_seguimiento' evento.slug %}"
+                   class="text-[11px] text-primary hover:underline ml-1">
+                    Limpiar filtros
+                </a>
+            {% endif %}
+        </div>
+    </c-slot>
+
+    <!-- VISTA TABLA PRINCIPAL (DESKTOP) -->
+    <div class="hidden sm:flex flex-col flex-1 min-h-0 h-full w-full">
+        {% render_table table %}
+    </div>
+
+    <!-- VISTA TARJETAS (MÓVIL) -->
+    <div class="block sm:hidden p-2 space-y-2">
+        {% for inv in object_list %}
+            <div class="card card-compact bg-base-100 border border-base-200 shadow-2xs">
+                <div class="card-body p-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-xs text-base-content">{{ inv.nombre_completo }}</div>
+                            <div class="text-[10px] text-base-content/50 font-mono">
+                                QR: {{ inv.codigo_qr|slice:":8" }}
+                                {% if inv.categoria %} · {{ inv.categoria.nombre }}{% endif %}
+                            </div>
+                        </div>
+
+                        {% if inv.asistio %}
+                            <span class="badge badge-success badge-xs font-semibold">Escaneó QR</span>
+                        {% else %}
+                            <span class="badge badge-warning badge-xs font-semibold">Falta escanear</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="mt-2 pt-2 border-t border-base-200/70 flex items-center justify-between text-xs">
+                        <span class="text-base-content/60 text-[11px]">Regalo:</span>
+                        {% if inv.regalos_canjeados_list %}
+                            {% with r=inv.regalos_canjeados_list.0 %}
+                                <span class="font-semibold text-xs text-base-content">
+                                    #{{ r.numero|stringformat:"03d" }} · {{ r.nombre }}
+                                </span>
+                            {% endwith %}
+                        {% else %}
+                            <span class="text-base-content/40 text-[11px]">Sin regalo</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="text-center py-8 text-base-content/50 text-xs">
+                No se encontraron invitados con los filtros seleccionados.
+            </div>
+        {% endfor %}
+
+        {% if table.page %}
+            <div class="flex items-center justify-between p-2.5 border-t border-base-200 bg-base-100 rounded-lg">
+                <span class="text-[11px] text-base-content/60">
+                    Página {{ table.page.number }} de {{ table.paginator.num_pages }}
+                </span>
+                <div class="join">
+                    {% if table.page.has_previous %}
+                        <a href="{% querystring 'page'=table.page.previous_page_number %}"
+                           class="join-item btn btn-xs border-base-300">Anterior</a>
+                    {% endif %}
+                    {% if table.page.has_next %}
+                        <a href="{% querystring 'page'=table.page.next_page_number %}"
+                           class="join-item btn btn-xs border-base-300">Siguiente</a>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</c-layouts.app>

@@ -8,6 +8,45 @@ from apps.regalos.helpers import _estilo_fila_categoria
 from apps.regalos.models import Regalo, Evento, Invitado
 
 
+class InvitadoSeguimientoTable(tables.Table):
+    nombre_completo = tables.Column(verbose_name="Colaborador", accessor="nombre_completo",
+                                    order_by=['primer_nombre', 'segundo_nombre', 'primer_apellido', 'segundo_apellido'])
+    estado_qr = tables.Column(empty_values=(), orderable=False, verbose_name="Estado QR")
+    regalo_asignado = tables.Column(empty_values=(), orderable=False, verbose_name="Regalo")
+
+    class Meta:
+        model = Invitado
+        fields = ["nombre_completo", "categoria", "estado_qr", "regalo_asignado"]
+        row_attrs = {
+            "style": lambda record: _estilo_fila_categoria(record).get("style", ""),
+            "data-categoria-color": lambda record: _estilo_fila_categoria(record).get("data-categoria-color", ""),
+        }
+
+    def render_nombre_completo(self, record):
+        qr_corto = str(record.codigo_qr)[:8] if record.codigo_qr else ""
+        return mark_safe(f"""
+            <div class="font-bold text-xs">{record.nombre_completo}</div>
+            <div class="text-[10px] text-base-content/50 font-mono">QR: {qr_corto}</div>
+        """)
+
+    def render_estado_qr(self, record):
+        if record.asistio:
+            return mark_safe('<span class="badge badge-success badge-xs font-semibold">Escaneó QR</span>')
+        return mark_safe('<span class="badge badge-warning badge-xs font-semibold">Falta escanear</span>')
+
+    def render_regalo_asignado(self, record):
+        regalos = getattr(record, "regalos_canjeados_list", None)
+        if regalos is None:
+            regalos = [r for r in record.regalos_ganados.all() if r.canjeado]
+        if not regalos:
+            return mark_safe('<span class="text-base-content/40 text-xs">Sin regalo</span>')
+
+        r = regalos[0]
+        return mark_safe(f"""
+            <div class="text-xs font-medium">#{r.numero:03d} · {r.nombre}</div>
+        """)
+
+
 class InvitadoTable(TableWithActions):
     actions_template = 'components/apps/regalos/invitados/table/actions.html'
 
@@ -23,7 +62,8 @@ class InvitadoTable(TableWithActions):
 
     class Meta:
         model = Invitado
-        fields = ['foto', 'nombre_completo', 'grupo', 'observaciones', 'asistio', 'categoria', 'telefono', 'qr_enviado_en', 'confirmacion_recibida']
+        fields = ['foto', 'nombre_completo', 'grupo', 'observaciones', 'asistio', 'categoria', 'telefono',
+                  'qr_enviado_en', 'confirmacion_recibida']
         row_attrs = {
             'style': lambda record: _estilo_fila_categoria(record).get('style', ''),
             'data-categoria-color': lambda record: _estilo_fila_categoria(record).get('data-categoria-color', ''),

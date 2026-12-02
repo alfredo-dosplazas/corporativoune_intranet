@@ -19,7 +19,7 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.db.models import NOT_PROVIDED
+from django.db.models import NOT_PROVIDED, Prefetch, Q
 from django.http import JsonResponse, HttpRequest, Http404, HttpResponse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
@@ -30,7 +30,7 @@ from django.views import View
 from django.views.generic import DetailView, TemplateView, CreateView, ListView
 from django.views.generic.edit import UpdateView, DeleteView, FormView
 from django_filters.views import FilterView
-from django_tables2 import SingleTableMixin
+from django_tables2 import SingleTableMixin, SingleTableView
 from django_tables2.export import ExportMixin
 from django_weasyprint import WeasyTemplateResponseMixin
 from extra_views import SearchableListMixin, CreateWithInlinesView, UpdateWithInlinesView, NamedFormsetsMixin
@@ -52,7 +52,7 @@ from apps.regalos.mixins import SedePermissionMixin
 from apps.regalos.models import Regalo, Evento, Invitado, CorridaSorteo
 from apps.regalos.resources import RegaloResource, InvitadoResource
 from apps.regalos.services import asignar_regalo_aleatorio, _asignar_regalo_aleatorio
-from apps.regalos.tables import RegaloTable, EventoTable, InvitadoTable
+from apps.regalos.tables import RegaloTable, EventoTable, InvitadoTable, InvitadoSeguimientoTable
 from apps.regalos.tasks import procesar_y_notificar_sorteo_task
 from apps.whatsapp.tasks import enviar_qr_invitado_task
 
@@ -1038,6 +1038,7 @@ class ProcesarCanjeApiView(View):
                 'ganador': resultado['ganador_nombre'],
                 'premio': resultado['premio_nombre'],
                 'numero': resultado['numero_str'],
+                'ultimo_ganador': resultado['ultimo_ganador'],
             }
         )
 
@@ -1475,6 +1476,71 @@ class InvitadoListView(
         ]
 
 
+class InvitadoSeguimientoInvitadosView(SingleTableView):
+    model = Invitado
+    table_class = InvitadoSeguimientoTable
+    template_name = "apps/regalos/invitados/rh_seguimiento.html"
+    paginate_by = 50
+
+    def dispatch(self, request, *args, **kwargs):
+        self.evento = get_object_or_404(Evento, slug=self.kwargs["evento_slug"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_queryset(self):
+        regalos_prefetch = Prefetch(
+            "regalos_ganados",
+            queryset=Regalo.objects.filter(evento=self.evento, canjeado=True).order_by("-fecha_canje"),
+            to_attr="regalos_canjeados_list",
+        )
+        qs = (
+            Invitado.objects.filter(evento=self.evento)
+            .select_related("categoria")
+            .prefetch_related(regalos_prefetch)
+        )
+
+        estado = (self.request.GET.get("estado") or "").strip()
+        if estado == "escaneado":
+            qs = qs.filter(asistio=True)
+        elif estado == "faltante":
+            qs = qs.filter(asistio=False)
+        elif estado == "con_regalo":
+            qs = qs.filter(regalos_ganados__evento=self.evento, regalos_ganados__canjeado=True).distinct()
+
+        q = (self.request.GET.get("q") or "").strip()
+        if q:
+            qs = qs.filter(
+                Q(primer_nombre__icontains=q)
+                | Q(segundo_nombre__icontains=q)
+                | Q(primer_apellido__icontains=q)
+                | Q(segundo_apellido__icontains=q)
+                | Q(codigo_qr__icontains=q)
+            )
+
+        return qs.order_by("asistio", "primer_nombre", "primer_apellido")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        base_qs = Invitado.objects.filter(evento=self.evento)
+        total = base_qs.count()
+        escaneados = base_qs.filter(asistio=True).count()
+        faltantes = total - escaneados
+        con_regalo = (
+            base_qs.filter(regalos_ganados__evento=self.evento, regalos_ganados__canjeado=True)
+            .distinct()
+            .count()
+        )
+
+        context.update({
+            "evento": self.evento,
+            "estado_filtro": self.request.GET.get("estado", ""),
+            "total_invitados": total,
+            "total_escaneados": escaneados,
+            "total_faltantes": faltantes,
+            "total_con_regalo": con_regalo,
+        })
+        return context
+
+
 class InvitadoCreateView(
     PermissionRequiredMixin,
     PageTitleMixin,
@@ -1617,7 +1683,7 @@ class InvitadoDeleteView(
         return reverse('regalos:invitados__list', args=[self.evento.slug])
 
 
-COLUMNAS_IMPORTACION = [
+COLUMNAS_EXPORTACION_INVITADOS = [
     "codigo_qr",
     "categoria",
     "primer_nombre",
@@ -1630,6 +1696,11 @@ COLUMNAS_IMPORTACION = [
     "qr_enviado_en",
     "confirmacion_recibida",
     "confirmacion_recibida_en",
+    "asistio",
+    "regalo_numero",
+    "regalo_nombre",
+    "regalo_canjeado",
+    "regalo_fecha_canje",
 
 ]
 
@@ -1696,9 +1767,16 @@ class InvitadosExportarExcelView(View):
     def get(self, request, evento_slug: str):
         evento = get_object_or_404(Evento, slug=evento_slug)
 
+        regalos_prefetch = Prefetch(
+            "regalos_ganados",
+            queryset=Regalo.objects.filter(evento=evento).order_by("-canjeado", "-fecha_canje", "numero"),
+            to_attr="regalos_evento_list",
+        )
+
         invitados = (
             Invitado.objects.filter(evento=evento)
             .select_related("categoria")
+            .prefetch_related(regalos_prefetch)
             .order_by(
                 "categoria__nombre",
                 "primer_nombre",
@@ -1712,15 +1790,14 @@ class InvitadosExportarExcelView(View):
         ws = wb.active
         ws.title = "Invitados"
 
-        # Encabezados exactos para reimportar
         header_fill = PatternFill(start_color="FF1E293B", end_color="FF1E293B", fill_type="solid")
         header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFFFF")
         header_alignment = Alignment(horizontal="left", vertical="center")
 
-        ws.append(COLUMNAS_IMPORTACION)
+        ws.append(COLUMNAS_EXPORTACION_INVITADOS)
         ws.row_dimensions[1].height = 24
 
-        for col_idx in range(1, len(COLUMNAS_IMPORTACION) + 1):
+        for col_idx in range(1, len(COLUMNAS_EXPORTACION_INVITADOS) + 1):
             cell = ws.cell(row=1, column=col_idx)
             cell.fill = header_fill
             cell.font = header_font
@@ -1730,7 +1807,13 @@ class InvitadosExportarExcelView(View):
         row_alignment = Alignment(horizontal="left", vertical="center", wrap_text=False)
         style_cache: dict[str, tuple[PatternFill, Font]] = {}
 
+        idx_fecha_canje = COLUMNAS_EXPORTACION_INVITADOS.index("regalo_fecha_canje") + 1
+        columnas_fecha = {10, 12, idx_fecha_canje}
+
         for inv in invitados:
+            regalos_inv = getattr(inv, "regalos_evento_list", [])
+            regalo = regalos_inv[0] if regalos_inv else None
+
             valores = [
                 str(inv.codigo_qr) if inv.codigo_qr else "",
                 inv.categoria.nombre if inv.categoria else "",
@@ -1744,6 +1827,11 @@ class InvitadosExportarExcelView(View):
                 _excel_datetime(inv.qr_enviado_en),
                 "Sí" if inv.confirmacion_recibida else "No",
                 _excel_datetime(inv.confirmacion_recibida_en),
+                "Sí" if inv.asistio else "No",
+                regalo.numero if regalo else "",
+                regalo.nombre if regalo else "",
+                ("Sí" if regalo.canjeado else "Asignado (sin canjear)") if regalo else "",
+                _excel_datetime(regalo.fecha_canje) if regalo else None,
             ]
             ws.append(valores)
             fila_actual = ws.max_row
@@ -1767,20 +1855,20 @@ class InvitadosExportarExcelView(View):
                     )
                 row_fill, row_font = style_cache[cache_key]
 
-            for col_idx in range(1, len(COLUMNAS_IMPORTACION) + 1):
+            for col_idx in range(1, len(COLUMNAS_EXPORTACION_INVITADOS) + 1):
                 cell = ws.cell(row=fila_actual, column=col_idx)
                 cell.font = row_font
                 cell.alignment = row_alignment
-                if col_idx in (10, 12) and cell.value:
+                if col_idx in columnas_fecha and cell.value:
                     cell.number_format = "yyyy-mm-dd hh:mm:ss"
                 if row_fill:
                     cell.fill = row_fill
 
         # Congelar encabezado, activar autofiltro y ajustar ancho de columnas
         ws.freeze_panes = "A2"
-        ws.auto_filter.ref = f"A1:{get_column_letter(len(COLUMNAS_IMPORTACION))}{ws.max_row}"
+        ws.auto_filter.ref = f"A1:{get_column_letter(len(COLUMNAS_EXPORTACION_INVITADOS))}{ws.max_row}"
 
-        for col_idx, col_name in enumerate(COLUMNAS_IMPORTACION, start=1):
+        for col_idx, col_name in enumerate(COLUMNAS_EXPORTACION_INVITADOS, start=1):
             max_len = len(col_name)
             for row_idx in range(2, ws.max_row + 1):
                 val = ws.cell(row=row_idx, column=col_idx).value

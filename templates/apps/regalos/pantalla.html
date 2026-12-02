@@ -1,10 +1,11 @@
+{% load static %}
+
 <c-layouts.base>
-    <!-- TIPOGRAFÍA Y CANVAS-CONFETTI -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
           rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="{% static 'js/vendor/canvas-confetti.browser.min.js' %}"></script>
 
     <style>
         :root {
@@ -17,284 +18,232 @@
 
         @keyframes ambientDrift {
             0%, 100% {
-                transform: scale(1) translate3d(0, 0, 0);
+                transform: translate3d(0, 0, 0) scale(1);
                 opacity: 0.35;
             }
             50% {
-                transform: scale(1.16) translate3d(24px, -18px, 0);
-                opacity: 0.6;
+                transform: translate3d(18px, -12px, 0) scale(1.06);
+                opacity: 0.5;
             }
         }
 
-        @keyframes cardRevealNormal {
+        @keyframes cardRevealExecutive {
             0% {
                 opacity: 0;
-                transform: translateY(16px) scale(0.96);
-                filter: blur(6px);
+                transform: translate3d(0, 14px, 0) scale(0.98);
             }
             100% {
                 opacity: 1;
-                transform: translateY(0) scale(1);
-                filter: blur(0);
+                transform: translate3d(0, 0, 0) scale(1);
             }
         }
 
-        @keyframes cardRevealDestacado {
-            0% {
-                opacity: 0;
-                transform: translateY(20px) scale(0.94);
-                filter: blur(8px);
-            }
-            65% {
-                opacity: 1;
-                transform: translateY(-2px) scale(1.015);
-                filter: blur(0);
-            }
-            100% {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-                filter: blur(0);
-            }
-        }
-
-        @keyframes cinematicZoomPulse {
+        @keyframes featuredBorderGlow {
             0%, 100% {
-                box-shadow: 0 0 36px -10px rgba(245, 158, 11, 0.25), inset 0 0 16px rgba(245, 158, 11, 0.12);
-                border-color: rgba(245, 158, 11, 0.45);
+                box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.75), 0 0 24px -6px rgba(245, 158, 11, 0.35);
+                border-color: rgba(245, 158, 11, 0.55);
             }
             50% {
-                box-shadow: 0 0 60px -6px rgba(245, 158, 11, 0.48), inset 0 0 26px rgba(245, 158, 11, 0.22);
-                border-color: rgba(251, 191, 36, 0.85);
+                box-shadow: 0 16px 38px -8px rgba(0, 0, 0, 0.85), 0 0 38px -2px rgba(251, 191, 36, 0.55);
+                border-color: rgba(251, 191, 36, 0.9);
             }
         }
 
         @keyframes lightSweep {
             0% {
-                transform: translateX(-150%) skewX(-20deg);
+                transform: translateX(-160%) skewX(-22deg);
                 opacity: 0;
             }
             20% {
-                opacity: 0.4;
+                opacity: 0.28;
             }
-            50% {
-                transform: translateX(200%) skewX(-20deg);
+            45%, 100% {
+                transform: translateX(220%) skewX(-22deg);
                 opacity: 0;
-            }
-            100% {
-                transform: translateX(200%) skewX(-20deg);
-                opacity: 0;
-            }
-        }
-
-        @keyframes spotlightPulseEpic {
-            0%, 100% {
-                opacity: 0.7;
-                transform: scale(0.98);
-            }
-            50% {
-                opacity: 1;
-                transform: scale(1.04);
             }
         }
 
         .animate-ambient-1 {
-            animation: ambientDrift 16s infinite alternate cubic-bezier(0.4, 0, 0.2, 1);
+            animation: ambientDrift 18s infinite alternate cubic-bezier(0.4, 0, 0.2, 1);
         }
 
         .animate-ambient-2 {
-            animation: ambientDrift 20s infinite alternate-reverse cubic-bezier(0.4, 0, 0.2, 1);
+            animation: ambientDrift 24s infinite alternate-reverse cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        .card-enter-normal {
-            animation: cardRevealNormal 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        .card-enter {
+            animation: cardRevealExecutive 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
             will-change: transform, opacity;
         }
 
-        .card-enter-destacado {
-            animation: cardRevealDestacado 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-            will-change: transform, opacity;
-        }
-
-        .cinematic-featured-card {
-            animation: cinematicZoomPulse 6.5s infinite ease-in-out;
+        .featured-card-luxury {
+            background: linear-gradient(155deg, rgba(69, 42, 8, 0.55) 0%, rgba(20, 16, 12, 0.94) 55%, rgba(10, 10, 14, 0.98) 100%) !important;
+            border: 1px solid rgba(251, 191, 36, 0.55) !important;
+            animation: featuredBorderGlow 4s infinite ease-in-out;
             will-change: box-shadow, border-color;
         }
 
+        .spotlight-backdrop-gold {
+            background: radial-gradient(circle at center, rgba(245, 158, 11, 0.22) 0%, rgba(0, 0, 0, 0.9) 65%) !important;
+        }
+
         .light-sweep-beam {
-            animation: lightSweep 6s infinite ease-in-out;
+            animation: lightSweep 6.5s infinite ease-in-out;
         }
 
-        .spotlight-pulse {
-            animation: spotlightPulseEpic 3s infinite ease-in-out;
-        }
-
-        .glass-panel-luxury {
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.015) 100%);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
+        .glass-panel {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.015) 100%);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
             border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.75), inset 0 1px 1px 0 rgba(255, 255, 255, 0.12);
+            box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
         }
 
         .glass-card {
-            background: linear-gradient(150deg, rgba(24, 24, 27, 0.78) 0%, rgba(9, 9, 11, 0.92) 100%);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
+            background: linear-gradient(160deg, rgba(24, 24, 29, 0.84) 0%, rgba(10, 10, 14, 0.95) 100%);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
             border: 1px solid rgba(255, 255, 255, 0.08);
-            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-            border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-            box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        .glass-card:hover {
-            transform: translateY(-3px);
-            border-color: rgba(251, 191, 36, 0.35);
-            box-shadow: 0 18px 36px -12px rgba(0, 0, 0, 0.85), 0 0 24px -6px rgba(245, 158, 11, 0.22);
+            box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.75);
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+            border-color 0.3s ease,
+            box-shadow 0.3s ease,
+            opacity 0.3s ease;
         }
 
         #spotlight-clone {
-            transition: transform 0.75s cubic-bezier(0.16, 1, 0.3, 1),
-            width 0.75s cubic-bezier(0.16, 1, 0.3, 1),
-            height 0.75s cubic-bezier(0.16, 1, 0.3, 1),
-            border-radius 0.75s cubic-bezier(0.16, 1, 0.3, 1),
-            box-shadow 0.75s cubic-bezier(0.16, 1, 0.3, 1),
-            border-color 0.75s cubic-bezier(0.16, 1, 0.3, 1),
-            opacity 0.35s ease;
-            will-change: transform, width, height, box-shadow;
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+            width 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+            height 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+            border-radius 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 0.3s ease;
+            will-change: transform, width, height, opacity;
         }
     </style>
 
-    <!-- PANTALLA COMPLETA EN DARK MODE PROFUNDO (#050507) -->
     <div data-theme="{{ evento.empresa.theme }}"
-         class="h-screen w-screen bg-[#050507] text-white p-4 md:p-6 flex flex-col justify-between overflow-hidden relative select-none">
+         class="h-screen w-screen bg-[#060609] text-white px-4 py-3 xl:px-7 xl:py-5 flex flex-col gap-3 xl:gap-4 overflow-hidden relative select-none">
 
-        <!-- MALLA DE GRADIENTES AMBIENTALES -->
+        <!-- Fondo ambiental -->
         <div class="absolute inset-0 pointer-events-none overflow-hidden">
-            <div class="absolute inset-0 opacity-[0.12] bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:32px_32px]"></div>
-            <div class="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-gradient-to-br from-amber-500/15 via-orange-600/10 to-transparent rounded-full blur-[150px] animate-ambient-1 mix-blend-screen"></div>
-            <div class="absolute -bottom-40 right-1/4 w-[800px] h-[800px] bg-gradient-to-tl from-indigo-600/15 via-purple-900/10 to-transparent rounded-full blur-[165px] animate-ambient-2 mix-blend-screen"></div>
+            <div class="absolute inset-0 opacity-[0.07] bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:28px_28px]"></div>
+            <div class="absolute -top-40 left-1/4 w-[650px] h-[650px] bg-gradient-to-br from-amber-500/12 via-orange-600/8 to-transparent rounded-full blur-[140px] animate-ambient-1"></div>
+            <div class="absolute -bottom-48 right-1/4 w-[700px] h-[700px] bg-gradient-to-tl from-indigo-600/12 via-purple-900/8 to-transparent rounded-full blur-[150px] animate-ambient-2"></div>
         </div>
 
-        <!-- 1. HEADER COMPACTO DE EVENTO -->
-        <header class="relative z-20 w-full glass-panel-luxury rounded-2xl px-5 md:px-7 py-3 mb-3 shrink-0 flex items-center justify-between gap-4">
-            <div class="flex items-center space-x-3 shrink-0">
-                <div class="relative flex items-center justify-center w-3 h-3">
+        <!-- Header -->
+        <header class="relative z-20 w-full max-w-[1840px] mx-auto glass-panel rounded-2xl px-4 py-2 xl:px-6 xl:py-3 shrink-0 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 shrink-0">
+                <div class="relative flex items-center justify-center w-2.5 h-2.5">
                     <span id="ws-pulse"
                           class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                     <span id="ws-dot" class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
                 </div>
-                <div class="flex flex-col">
-                    <span class="text-[10px] font-mono font-bold tracking-[0.25em] uppercase text-emerald-400"
-                          id="ws-status-text">Monitor en Vivo</span>
-                    <span class="text-[11px] text-zinc-400 hidden sm:inline">Asignaciones en Tiempo Real</span>
+                <div class="flex flex-col leading-tight">
+                    <span id="ws-status-text"
+                          class="text-[10px] xl:text-[11px] font-mono font-bold tracking-[0.22em] uppercase text-emerald-400">
+                        Monitor en Vivo
+                    </span>
+                    <span class="text-[10px] xl:text-xs text-zinc-400 hidden sm:inline">Asignaciones en Tiempo Real</span>
                 </div>
             </div>
 
-            <div class="text-center px-2 min-w-0">
-                <h1 class="text-lg md:text-2xl font-black uppercase tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-white via-zinc-100 to-zinc-400 truncate">
+            <div class="text-center px-2 min-w-0 flex-1">
+                <h1 class="text-base sm:text-lg xl:text-2xl font-extrabold uppercase tracking-[0.08em] text-transparent bg-clip-text bg-gradient-to-b from-white via-zinc-100 to-zinc-400 truncate">
                     {{ evento.nombre }}
                 </h1>
             </div>
 
-            <div class="flex items-center shrink-0">
-                <div class="flex items-center space-x-2 px-3.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs font-mono">
+            <div class="flex items-center gap-2.5 shrink-0">
+                <button id="btn-audio-toggle"
+                        type="button"
+                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] font-mono text-zinc-300 transition-colors cursor-pointer">
+                    Música: OFF
+                </button>
+                <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs font-mono">
                     <span class="text-zinc-500 hidden md:inline">CANJES:</span>
                     <span class="text-amber-400 font-bold" id="counter-entregados">{{ historial|length }}</span>
                 </div>
             </div>
         </header>
 
-        <!-- 2. GRID COMPACTO DE PREMIOS CANJEADOS (HASTA 4 COLUMNAS EN DESKTOP) -->
-        <main class="flex-1 w-full max-w-[1800px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 md:gap-4 content-center relative z-10 overflow-y-auto py-1"
-              id="historial-container">
+        <!-- Grid 4x2 adaptable sin scroll -->
+        <main id="historial-container"
+              class="flex-1 min-h-0 w-full max-w-[1840px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-2 gap-3 xl:gap-4 relative z-10">
             {% for item in historial %}
                 <div id="card-historial-{{ item.id }}"
                      data-id="{{ item.id }}"
                      data-destacado="{% if item.destacado %}1{% else %}0{% endif %}"
-                     class="glass-card rounded-2xl p-4 flex flex-col justify-between relative overflow-hidden group {% if item.destacado %}card-enter-destacado cinematic-featured-card{% else %}card-enter-normal{% endif %}">
+                     class="glass-card rounded-2xl p-3 xl:p-4 flex flex-col justify-between min-h-0 relative overflow-hidden group card-enter {% if item.destacado %}featured-card-luxury{% endif %}">
 
                     {% if item.destacado %}
-                        <div class="light-sweep-beam absolute -inset-full bg-gradient-to-r from-transparent via-white/[0.08] to-transparent pointer-events-none"></div>
+                        <div class="light-sweep-beam absolute -inset-full bg-gradient-to-r from-transparent via-amber-200/[0.12] to-transparent pointer-events-none"></div>
                     {% endif %}
 
-                    <div class="flex items-center justify-between gap-2 mb-2 relative z-10">
-                        <span class="px-2.5 py-0.5 rounded-md {% if item.destacado %}bg-amber-400 text-zinc-950 font-black border-amber-400{% else %}bg-white/[0.06] text-zinc-300 font-semibold border-white/10{% endif %} font-mono text-[11px] tracking-wider border">
+                    <div class="flex items-center justify-between gap-2 shrink-0 relative z-10">
+                        <span class="px-2 py-0.5 rounded-md {% if item.destacado %}bg-amber-400 text-zinc-950 font-extrabold border-amber-400{% else %}bg-white/[0.06] text-zinc-300 font-semibold border-white/10{% endif %} font-mono text-[10px] xl:text-[11px] tracking-wider border">
                             #{{ item.numero }}
                         </span>
 
                         {% if item.destacado %}
-                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-bold uppercase tracking-wider font-mono">
-                                <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path
-                                        d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                                Gran Premio
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-[10px] font-bold uppercase tracking-wider font-mono">
+                                ★ Gran Premio
                             </span>
                         {% elif forloop.first %}
-                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-400/15 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold uppercase tracking-wider font-mono">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/15 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold uppercase tracking-wider font-mono">
                                 Reciente
                             </span>
                         {% else %}
-                            <span class="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
-                                Canjeado
-                            </span>
+                            <span class="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">Canjeado</span>
                         {% endif %}
                     </div>
 
-                    <div class="w-full relative z-10 mb-2.5">
+                    <div class="w-full flex-1 min-h-0 relative z-10 my-2">
                         {% if item.imagen_url %}
-                            <div class="h-36 md:h-40 w-full rounded-xl overflow-hidden bg-zinc-950/90 border border-white/[0.08] p-2 flex items-center justify-center relative group-hover:border-amber-400/35 transition-colors">
+                            <div class="h-full w-full rounded-xl overflow-hidden bg-zinc-950/90 border {% if item.destacado %}border-amber-400/25{% else %}border-white/[0.08]{% endif %} p-2 flex items-center justify-center">
                                 <img src="{{ item.imagen_url }}" alt="{{ item.premio }}"
-                                     class="max-h-full max-w-full object-contain transition-transform duration-500 ease-out group-hover:scale-105"
-                                     onerror="this.parentElement.outerHTML = generarPlaceholderLujoso('{{ item.premio|escapejs }}', 'h-36 md:h-40');"/>
+                                     class="max-h-full max-w-full object-contain transition-transform duration-500 group-hover:scale-105"
+                                     onerror="this.parentElement.outerHTML = generarPlaceholderLujoso('{{ item.premio|escapejs }}');"/>
                             </div>
                         {% else %}
-                            <div class="w-full h-36 md:h-40 rounded-xl bg-gradient-to-br from-zinc-900 via-zinc-950 to-zinc-900 border border-white/[0.06] flex flex-col items-center justify-center p-3 relative overflow-hidden">
-                                <div class="w-9 h-9 rounded-xl bg-amber-400/[0.08] border border-amber-400/20 flex items-center justify-center mb-1.5">
-                                    <svg class="w-4 h-4 text-amber-300 stroke-[1.6]" fill="none" stroke="currentColor"
-                                         viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                              d="M21 11.25v8.25a1.5 1.5 0 01-1.5 1.5H4.5a1.5 1.5 0 01-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 109.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1114.625 7.5H12m0 0V21m-8.625-9.75h17.25"/>
-                                    </svg>
-                                </div>
-                                <span class="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-400 line-clamp-1 text-center">
+                            <div class="w-full h-full rounded-xl bg-gradient-to-br from-zinc-900 via-zinc-950 to-zinc-900 border border-white/[0.06] flex flex-col items-center justify-center p-2">
+                                <span class="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-400 line-clamp-2 text-center">
                                     {{ item.premio }}
                                 </span>
                             </div>
                         {% endif %}
                     </div>
 
-                    <h3 class="text-sm md:text-base font-bold text-white tracking-tight line-clamp-1 mb-2.5 group-hover:text-amber-300 transition-colors relative z-10">
-                        {{ item.premio }}
-                    </h3>
+                    <div class="shrink-0 relative z-10">
+                        <h3 class="text-xs xl:text-sm font-bold text-white tracking-tight line-clamp-1 mb-1.5 xl:mb-2">
+                            {{ item.premio }}
+                        </h3>
 
-                    <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center gap-2.5 relative z-10">
-                        <div class="w-9 h-9 rounded-full overflow-hidden border border-amber-400/30 shrink-0 bg-zinc-900 flex items-center justify-center">
-                            {% if item.invitado_foto_url %}
-                                <img src="{{ item.invitado_foto_url }}" alt="{{ item.ganador }}"
-                                     class="w-full h-full object-cover"/>
-                            {% else %}
-                                <svg class="w-4 h-4 text-amber-300/80 stroke-[1.6]" fill="none" stroke="currentColor"
-                                     viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                          d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
-                                </svg>
-                            {% endif %}
-                        </div>
-                        <div class="min-w-0 flex-1 text-left">
-                            <span class="text-[9px] font-mono uppercase tracking-[0.2em] text-zinc-500 block">Ganador</span>
-                            <p class="text-xs md:text-sm font-bold text-amber-100 truncate">
-                                {{ item.ganador }}
-                            </p>
+                        <div class="p-2 rounded-xl {% if item.destacado %}bg-amber-400/[0.06] border-amber-400/25{% else %}bg-white/[0.03] border-white/[0.06]{% endif %} border flex items-center gap-2.5">
+                            <div class="w-8 h-8 xl:w-9 xl:h-9 rounded-full overflow-hidden border border-amber-400/35 shrink-0 bg-zinc-900 flex items-center justify-center">
+                                {% if item.invitado_foto_url %}
+                                    <img src="{{ item.invitado_foto_url }}" alt="{{ item.ganador }}"
+                                         class="w-full h-full object-cover"/>
+                                {% else %}
+                                    <svg class="w-4 h-4 text-amber-300/80 stroke-[1.6]" fill="none"
+                                         stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                              d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
+                                    </svg>
+                                {% endif %}
+                            </div>
+                            <div class="min-w-0 flex-1 text-left">
+                                <span class="text-[9px] font-mono uppercase tracking-[0.18em] text-zinc-500 block leading-none mb-0.5">Ganador</span>
+                                <p class="text-xs xl:text-sm font-bold text-amber-100 truncate leading-tight">
+                                    {{ item.ganador }}
+                                </p>
+                            </div>
                         </div>
                     </div>
                 </div>
             {% empty %}
-                <div id="empty-state" class="col-span-full flex flex-col items-center justify-center py-20 text-center">
-                    <div class="w-16 h-16 rounded-2xl glass-panel-luxury flex items-center justify-center text-amber-400 mb-4">
-                        <svg class="w-8 h-8 stroke-[1.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                  d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 00-2 2v6a2 2 0 002 2h14a2 2 0 002-2v-6a2 2 0 00-2-2H5z"/>
-                        </svg>
-                    </div>
+                <div id="empty-state"
+                     class="col-span-full row-span-full flex flex-col items-center justify-center text-center">
                     <h3 class="text-xl font-bold text-white tracking-wide">Esperando Primer Canje</h3>
                     <p class="text-xs text-zinc-500 font-mono mt-1">Escanea los códigos QR para proyectar a los
                         ganadores en vivo.</p>
@@ -302,42 +251,40 @@
             {% endfor %}
         </main>
 
-        <!-- 3. FOOTER COMPACTO -->
-        <footer class="mt-3 flex justify-between items-center py-2.5 px-6 glass-panel-luxury rounded-2xl w-full shrink-0 relative z-20">
-            <div class="flex items-center space-x-2 text-[11px] font-mono text-zinc-400">
+        <!-- Footer -->
+        <footer class="w-full max-w-[1840px] mx-auto flex justify-between items-center py-2 px-5 glass-panel rounded-2xl shrink-0 relative z-20">
+            <div class="flex items-center gap-2 text-[10px] xl:text-[11px] font-mono text-zinc-400">
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
                 <span class="tracking-widest uppercase">Gala de Premiación Corporativa</span>
             </div>
 
-            <div class="flex items-center gap-6">
+            <div class="flex items-center gap-5">
                 {% for empresa in empresas %}
                     {% if empresa.logo %}
                         <img src="{{ empresa.logo.url }}" alt="{{ empresa.nombre_corto }}"
-                             class="h-6 max-w-[100px] object-contain opacity-75 hover:opacity-100 filter brightness-200 transition-opacity"/>
+                             class="h-5 xl:h-6 max-w-[95px] object-contain opacity-75 filter brightness-200"/>
                     {% endif %}
                 {% endfor %}
             </div>
 
-            <div class="text-[11px] font-mono text-zinc-500 tracking-wider hidden sm:block">
+            <div class="text-[10px] xl:text-[11px] font-mono text-zinc-500 tracking-wider hidden sm:block">
                 SISTEMA UNE • PANTALLA EN VIVO
             </div>
         </footer>
 
-        <!-- BACKDROP Y CLON SPOTLIGHT -->
+        <!-- Spotlight -->
         <div id="spotlight-backdrop"
              class="fixed inset-0 bg-black/85 backdrop-blur-xl z-40 opacity-0 pointer-events-none transition-opacity duration-500">
-            <div class="spotlight-pulse absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[650px] bg-amber-400/15 rounded-full blur-[140px] pointer-events-none"></div>
         </div>
-
         <div id="spotlight-clone"
              class="fixed z-50 pointer-events-none opacity-0 glass-card overflow-hidden">
         </div>
     </div>
 
-    <audio id="sound-destacado" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3"
-           preload="auto"></audio>
-    <audio id="sound-normal" src="https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3"
-           preload="auto"></audio>
+    <!-- Audios locales en static/audio/ -->
+    <audio id="bg-music" src="{% static 'audio/bg-gala.mp3' %}" loop preload="auto"></audio>
+    <audio id="sound-destacado" src="{% static 'audio/win-destacado.mp3' %}" preload="auto"></audio>
+    <audio id="sound-normal" src="{% static 'audio/win-normal.mp3' %}" preload="auto"></audio>
 
     <script>
         const eventoSlug = "{{ evento.slug }}";
@@ -345,34 +292,71 @@
         const counterEntregados = document.getElementById('counter-entregados');
         const backdrop = document.getElementById('spotlight-backdrop');
         const clone = document.getElementById('spotlight-clone');
-        const MAX_CARDS_EN_PANTALLA = 8;
+        const bgMusic = document.getElementById('bg-music');
+        const btnAudio = document.getElementById('btn-audio-toggle');
+        const MAX_CARDS = 8;
 
         let reconnectTimer = null;
         let spotlightOcupado = false;
+        let audioActivo = false;
+        const colaGanadores = [];
 
-        function generarPlaceholderLujoso(titulo, alturaClase = "h-36 md:h-40") {
+        if (btnAudio && bgMusic) {
+            bgMusic.volume = 0.25;
+            btnAudio.addEventListener('click', () => {
+                audioActivo = !audioActivo;
+                if (audioActivo) {
+                    bgMusic.play().catch(() => {
+                    });
+                    btnAudio.textContent = 'Música: ON';
+                } else {
+                    bgMusic.pause();
+                    btnAudio.textContent = 'Música: OFF';
+                }
+            });
+        }
+
+        function reproducirSonidoGanador(esDestacado) {
+            const audio = document.getElementById(esDestacado ? 'sound-destacado' : 'sound-normal');
+            if (audioActivo && bgMusic) bgMusic.volume = 0.06;
+            if (audio) {
+                audio.currentTime = 0;
+                audio.play().catch(() => {
+                });
+            }
+            setTimeout(() => {
+                if (audioActivo && bgMusic) bgMusic.volume = 0.25;
+            }, esDestacado ? 4500 : 3500);
+        }
+
+        function generarPlaceholderLujoso(titulo) {
             return `
-                <div class="w-full ${alturaClase} rounded-xl bg-gradient-to-br from-zinc-900 via-zinc-950 to-zinc-900 border border-white/[0.06] flex flex-col items-center justify-center p-3 relative overflow-hidden">
-                    <div class="w-9 h-9 rounded-xl bg-amber-400/[0.08] border border-amber-400/20 flex items-center justify-center mb-1.5">
-                        <svg class="w-4 h-4 text-amber-300 stroke-[1.6]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.25v8.25a1.5 1.5 0 01-1.5 1.5H4.5a1.5 1.5 0 01-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 109.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1114.625 7.5H12m0 0V21m-8.625-9.75h17.25" />
-                        </svg>
-                    </div>
-                    <span class="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-400 line-clamp-1 text-center">
-                        ${titulo}
-                    </span>
+                <div class="w-full h-full rounded-xl bg-gradient-to-br from-zinc-900 via-zinc-950 to-zinc-900 border border-white/[0.06] flex flex-col items-center justify-center p-2">
+                    <span class="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-400 line-clamp-2 text-center">${titulo}</span>
                 </div>
             `;
         }
 
-        function dispararConfettiLujoso(esDestacado = false) {
+        function dispararConfetti(esDestacado = false) {
             if (typeof confetti !== 'function') return;
-            confetti({
-                particleCount: esDestacado ? 110 : 55,
-                spread: esDestacado ? 100 : 75,
-                origin: {y: 0.55},
-                colors: ['#f59e0b', '#fbbf24', '#fef3c7', '#ffffff']
-            });
+
+            if (!esDestacado) {
+                confetti({
+                    particleCount: 45,
+                    spread: 65,
+                    origin: {y: 0.55},
+                    colors: ['#f59e0b', '#fbbf24', '#ffffff']
+                });
+                return;
+            }
+
+            const coloresOro = ['#f59e0b', '#fbbf24', '#fde68a', '#ffffff'];
+            confetti({particleCount: 95, spread: 105, origin: {y: 0.5}, colors: coloresOro});
+
+            setTimeout(() => {
+                confetti({particleCount: 60, angle: 60, spread: 60, origin: {x: 0, y: 0.65}, colors: coloresOro});
+                confetti({particleCount: 60, angle: 120, spread: 60, origin: {x: 1, y: 0.65}, colors: coloresOro});
+            }, 250);
         }
 
         function crearTarjetaHTML(item, esReciente = false) {
@@ -382,75 +366,41 @@
                 <div id="card-historial-${item.id}"
                      data-id="${item.id}"
                      data-destacado="${esDestacado ? '1' : '0'}"
-                     class="glass-card rounded-2xl p-4 flex flex-col justify-between relative overflow-hidden group ${esDestacado ? 'card-enter-destacado cinematic-featured-card' : 'card-enter-normal'}">
-
-                    ${esDestacado ? `
-                        <div class="light-sweep-beam absolute -inset-full bg-gradient-to-r from-transparent via-white/[0.08] to-transparent pointer-events-none"></div>
-                    ` : ''}
-
-                    <div class="flex items-center justify-between gap-2 mb-2 relative z-10">
-                        <span class="px-2.5 py-0.5 rounded-md ${esDestacado ? 'bg-amber-400 text-zinc-950 font-black border-amber-400' : 'bg-white/[0.06] text-zinc-300 font-semibold border-white/10'} font-mono text-[11px] tracking-wider border">
+                     class="glass-card rounded-2xl p-3 xl:p-4 flex flex-col justify-between min-h-0 relative overflow-hidden group card-enter ${esDestacado ? 'featured-card-luxury' : ''}">
+                    ${esDestacado ? '<div class="light-sweep-beam absolute -inset-full bg-gradient-to-r from-transparent via-amber-200/[0.12] to-transparent pointer-events-none"></div>' : ''}
+                    <div class="flex items-center justify-between gap-2 shrink-0 relative z-10">
+                        <span class="px-2 py-0.5 rounded-md ${esDestacado ? 'bg-amber-400 text-zinc-950 font-extrabold border-amber-400' : 'bg-white/[0.06] text-zinc-300 font-semibold border-white/10'} font-mono text-[10px] xl:text-[11px] tracking-wider border">
                             #${item.numero}
                         </span>
-
-                        ${esDestacado ? `
-                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-bold uppercase tracking-wider font-mono">
-                                <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                                Gran Premio
-                            </span>
-                        ` : (esReciente ? `
-                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-400/15 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold uppercase tracking-wider font-mono">
-                                ¡Nuevo!
-                            </span>
-                        ` : `
-                            <span class="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
-                                Canjeado
-                            </span>
-                        `)}
+                        ${esDestacado
+                ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-[10px] font-bold uppercase tracking-wider font-mono">★ Gran Premio</span>'
+                : (esReciente
+                    ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/15 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold uppercase tracking-wider font-mono">¡Nuevo!</span>'
+                    : '<span class="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">Canjeado</span>')}
                     </div>
-
-                    <div class="w-full relative z-10 mb-2.5">
-                        ${item.imagen_url ? `
-                            <div class="h-36 md:h-40 w-full rounded-xl overflow-hidden bg-zinc-950/90 border border-white/[0.08] p-2 flex items-center justify-center relative group-hover:border-amber-400/35 transition-colors">
-                                <img src="${item.imagen_url}" alt="${item.premio}"
-                                     class="max-h-full max-w-full object-contain transition-transform duration-500 ease-out group-hover:scale-105"
-                                     onerror="this.parentElement.outerHTML = generarPlaceholderLujoso('${tituloEscapado}', 'h-36 md:h-40');"/>
+                    <div class="w-full flex-1 min-h-0 relative z-10 my-2">
+                        ${item.imagen_url
+                ? `<div class="h-full w-full rounded-xl overflow-hidden bg-zinc-950/90 border ${esDestacado ? 'border-amber-400/25' : 'border-white/[0.08]'} p-2 flex items-center justify-center">
+                                   <img src="${item.imagen_url}" alt="${item.premio}" class="max-h-full max-w-full object-contain transition-transform duration-500 group-hover:scale-105" onerror="this.parentElement.outerHTML = generarPlaceholderLujoso('${tituloEscapado}');"/>
+                               </div>`
+                : generarPlaceholderLujoso(item.premio)}
+                    </div>
+                    <div class="shrink-0 relative z-10">
+                        <h3 class="text-xs xl:text-sm font-bold text-white tracking-tight line-clamp-1 mb-1.5 xl:mb-2">${item.premio}</h3>
+                        <div class="p-2 rounded-xl ${esDestacado ? 'bg-amber-400/[0.06] border-amber-400/25' : 'bg-white/[0.03] border-white/[0.06]'} border flex items-center gap-2.5">
+                            <div class="w-8 h-8 xl:w-9 xl:h-9 rounded-full overflow-hidden border border-amber-400/35 shrink-0 bg-zinc-900 flex items-center justify-center">
+                                ${item.invitado_foto_url
+                ? `<img src="${item.invitado_foto_url}" alt="${item.ganador}" class="w-full h-full object-cover"/>`
+                : `<svg class="w-4 h-4 text-amber-300/80 stroke-[1.6]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>`}
                             </div>
-                        ` : generarPlaceholderLujoso(item.premio, 'h-36 md:h-40')}
-                    </div>
-
-                    <h3 class="text-sm md:text-base font-bold text-white tracking-tight line-clamp-1 mb-2.5 group-hover:text-amber-300 transition-colors relative z-10">
-                        ${item.premio}
-                    </h3>
-
-                    <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center gap-2.5 relative z-10">
-                        <div class="w-9 h-9 rounded-full overflow-hidden border border-amber-400/30 shrink-0 bg-zinc-900 flex items-center justify-center">
-                            ${item.invitado_foto_url ? `
-                                <img src="${item.invitado_foto_url}" alt="${item.ganador}" class="w-full h-full object-cover"/>
-                            ` : `
-                                <svg class="w-4 h-4 text-amber-300/80 stroke-[1.6]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                                </svg>
-                            `}
-                        </div>
-                        <div class="min-w-0 flex-1 text-left">
-                            <span class="text-[9px] font-mono uppercase tracking-[0.2em] text-zinc-500 block">Ganador</span>
-                            <p class="text-xs md:text-sm font-bold text-amber-100 truncate">
-                                ${item.ganador}
-                            </p>
+                            <div class="min-w-0 flex-1 text-left">
+                                <span class="text-[9px] font-mono uppercase tracking-[0.18em] text-zinc-500 block leading-none mb-0.5">Ganador</span>
+                                <p class="text-xs xl:text-sm font-bold text-amber-100 truncate leading-tight">${item.ganador}</p>
+                            </div>
                         </div>
                     </div>
                 </div>
             `;
-        }
-
-        function limpiarTarjetasExcedentes() {
-            const cards = container.querySelectorAll('[data-id]');
-            if (cards.length > MAX_CARDS_EN_PANTALLA) {
-                for (let i = MAX_CARDS_EN_PANTALLA; i < cards.length; i++) {
-                    cards[i].remove();
-                }
-            }
         }
 
         function insertarOActualizarGanadorEnGrid(nuevoGanador) {
@@ -458,70 +408,74 @@
             if (emptyState) emptyState.remove();
 
             const existente = document.getElementById(`card-historial-${nuevoGanador.id}`);
-            if (existente) {
-                existente.remove();
-            }
+            if (existente) existente.remove();
 
             const wrapper = document.createElement('div');
             wrapper.innerHTML = crearTarjetaHTML(nuevoGanador, true).trim();
             const nuevaTarjeta = wrapper.firstElementChild;
 
             container.prepend(nuevaTarjeta);
-            limpiarTarjetasExcedentes();
-
-            const actual = parseInt(counterEntregados.textContent, 10) || 0;
-            if (!existente) {
-                counterEntregados.textContent = String(actual + 1);
+            const cards = container.querySelectorAll('[data-id]');
+            for (let i = MAX_CARDS; i < cards.length; i++) {
+                cards[i].remove();
             }
 
+            if (!existente) {
+                const actual = parseInt(counterEntregados.textContent, 10) || 0;
+                counterEntregados.textContent = String(actual + 1);
+            }
             return nuevaTarjeta;
         }
 
+        function encolarNuevoGanador(nuevoGanador) {
+            colaGanadores.push(nuevoGanador);
+            procesarColaGanadores();
+        }
+
+        function procesarColaGanadores() {
+            if (spotlightOcupado || colaGanadores.length === 0) return;
+            const siguiente = colaGanadores.shift();
+            const tarjeta = insertarOActualizarGanadorEnGrid(siguiente);
+            ejecutarSpotlightNuevoGanador(siguiente, tarjeta);
+        }
+
         function ejecutarSpotlightNuevoGanador(nuevoGanador, tarjetaOriginal) {
-            if (!tarjetaOriginal || spotlightOcupado) return;
+            if (!tarjetaOriginal) return;
             spotlightOcupado = true;
 
+            const esDestacado = Boolean(nuevoGanador.destacado);
             const rect = tarjetaOriginal.getBoundingClientRect();
             const tituloEscapado = String(nuevoGanador.premio || '').replace(/'/g, "\\'");
 
+            backdrop.classList.toggle('spotlight-backdrop-gold', esDestacado);
+            clone.classList.toggle('featured-card-luxury', esDestacado);
+
             clone.innerHTML = `
-                <div class="relative w-full h-full p-6 md:p-8 flex flex-col justify-between overflow-hidden">
-                    <div class="flex items-center justify-between gap-3 mb-3 relative z-10">
-                        <span class="px-3.5 py-1 rounded-xl bg-amber-400 text-zinc-950 font-black font-mono text-sm">
-                            Folio #${nuevoGanador.numero}
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-xs font-bold uppercase tracking-widest font-mono">
-                            ¡Nuevo Canje!
+                <div class="relative w-full h-full p-5 xl:p-7 flex flex-col justify-between overflow-hidden">
+                    ${esDestacado ? '<div class="light-sweep-beam absolute -inset-full bg-gradient-to-r from-transparent via-amber-200/[0.14] to-transparent pointer-events-none"></div>' : ''}
+                    <div class="flex items-center justify-between gap-3 shrink-0 relative z-10">
+                        <span class="px-3 py-1 rounded-xl bg-amber-400 text-zinc-950 font-black font-mono text-xs xl:text-sm">Folio #${nuevoGanador.numero}</span>
+                        <span class="px-3.5 py-1 rounded-full ${esDestacado ? 'bg-amber-400 text-zinc-950 font-black' : 'bg-amber-400/20 border border-amber-400/50 text-amber-300 font-bold'} text-xs uppercase tracking-widest font-mono">
+                            ${esDestacado ? '★ GRAN PREMIO ★' : '¡Nuevo Canje!'}
                         </span>
                     </div>
-
-                    <div class="w-full flex-1 min-h-[180px] max-h-[280px] rounded-2xl bg-zinc-950/90 border border-white/10 p-4 flex items-center justify-center mb-4 relative z-10">
-                        ${nuevoGanador.imagen_url ? `
-                            <img src="${nuevoGanador.imagen_url}" alt="${nuevoGanador.premio}"
-                                 class="max-h-full max-w-full object-contain"
-                                 onerror="this.parentElement.outerHTML = generarPlaceholderLujoso('${tituloEscapado}', 'h-full');"/>
-                        ` : generarPlaceholderLujoso(nuevoGanador.premio, 'h-full')}
+                    <div class="w-full flex-1 min-h-0 my-3 rounded-2xl bg-zinc-950/90 border ${esDestacado ? 'border-amber-400/35' : 'border-white/10'} p-4 flex items-center justify-center relative z-10">
+                        ${nuevoGanador.imagen_url
+                ? `<img src="${nuevoGanador.imagen_url}" alt="${nuevoGanador.premio}" class="max-h-full max-w-full object-contain" onerror="this.parentElement.outerHTML = generarPlaceholderLujoso('${tituloEscapado}');"/>`
+                : generarPlaceholderLujoso(nuevoGanador.premio)}
                     </div>
-
-                    <h2 class="text-xl md:text-3xl font-black text-white tracking-tight mb-3 relative z-10 truncate">
-                        ${nuevoGanador.premio}
-                    </h2>
-
-                    <div class="py-3 px-4 rounded-2xl bg-white/[0.05] border border-amber-400/30 flex items-center gap-3.5 relative z-10">
-                        <div class="w-12 h-12 rounded-full overflow-hidden border border-amber-400/40 shrink-0 bg-zinc-900 flex items-center justify-center">
-                            ${nuevoGanador.invitado_foto_url ? `
-                                <img src="${nuevoGanador.invitado_foto_url}" alt="${nuevoGanador.ganador}" class="w-full h-full object-cover"/>
-                            ` : `
-                                <svg class="w-6 h-6 text-amber-300/80 stroke-[1.6]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                                </svg>
-                            `}
-                        </div>
-                        <div class="min-w-0">
-                            <span class="text-[10px] font-mono text-zinc-400 uppercase tracking-[0.25em] block">Ganador</span>
-                            <p class="text-lg md:text-2xl font-black text-amber-200 truncate">
-                                ${nuevoGanador.ganador}
-                            </p>
+                    <div class="shrink-0 relative z-10">
+                        <h2 class="text-lg xl:text-2xl font-black text-white tracking-tight mb-2.5 truncate">${nuevoGanador.premio}</h2>
+                        <div class="py-2.5 px-4 rounded-2xl bg-white/[0.05] border border-amber-400/30 flex items-center gap-3.5">
+                            <div class="w-11 h-11 xl:w-12 xl:h-12 rounded-full overflow-hidden border border-amber-400/40 shrink-0 bg-zinc-900 flex items-center justify-center">
+                                ${nuevoGanador.invitado_foto_url
+                ? `<img src="${nuevoGanador.invitado_foto_url}" alt="${nuevoGanador.ganador}" class="w-full h-full object-cover"/>`
+                : `<svg class="w-6 h-6 text-amber-300/80 stroke-[1.6]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>`}
+                            </div>
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-mono text-zinc-400 uppercase tracking-[0.22em] block">Ganador</span>
+                                <p class="text-base xl:text-xl font-black text-amber-200 truncate">${nuevoGanador.ganador}</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -540,14 +494,12 @@
             backdrop.classList.remove('pointer-events-none');
             backdrop.classList.add('opacity-100');
 
-            const audio = document.getElementById(nuevoGanador.destacado ? 'sound-destacado' : 'sound-normal');
-            if (audio) audio.play().catch(() => {
-            });
+            reproducirSonidoGanador(esDestacado);
 
             requestAnimationFrame(() => {
                 clone.style.transition = '';
-                const targetWidth = Math.min(window.innerWidth * 0.85, 720);
-                const targetHeight = Math.min(window.innerHeight * 0.78, 540);
+                const targetWidth = Math.min(window.innerWidth * 0.72, 680);
+                const targetHeight = Math.min(window.innerHeight * 0.76, 520);
                 const targetLeft = (window.innerWidth - targetWidth) / 2;
                 const targetTop = (window.innerHeight - targetHeight) / 2;
 
@@ -556,9 +508,10 @@
                 clone.style.height = `${targetHeight}px`;
                 clone.style.borderRadius = '1.5rem';
 
-                dispararConfettiLujoso(Boolean(nuevoGanador.destacado));
+                dispararConfetti(esDestacado);
             });
 
+            const duracionSpotlight = esDestacado ? 4200 : (colaGanadores.length > 0 ? 2400 : 3200);
             setTimeout(() => {
                 const updatedRect = tarjetaOriginal.getBoundingClientRect();
                 clone.style.transform = `translate3d(${updatedRect.left - rect.left}px, ${updatedRect.top - rect.top}px, 0)`;
@@ -566,20 +519,20 @@
                 clone.style.height = `${updatedRect.height}px`;
                 clone.style.borderRadius = '1rem';
 
-                backdrop.classList.remove('opacity-100');
+                backdrop.classList.remove('opacity-100', 'spotlight-backdrop-gold');
                 backdrop.classList.add('pointer-events-none');
 
                 setTimeout(() => {
                     clone.style.opacity = '0';
+                    clone.classList.remove('featured-card-luxury');
                     tarjetaOriginal.style.opacity = '1';
                     spotlightOcupado = false;
-                }, 720);
-            }, 3200);
+                    procesarColaGanadores();
+                }, 650);
+            }, duracionSpotlight);
         }
 
-        // ==============================================================
-        // CONEXIÓN WEBSOCKET Y SINCRONIZACIÓN EN TIEMPO REAL
-        // ==============================================================
+        // WebSocket
         const wsScheme = window.location.protocol === "https:" ? "wss" : "ws";
         const socketUrl = `${wsScheme}://${window.location.host}/ws/regalos/pantalla/${eventoSlug}/`;
         let pantallaSocket = null;
@@ -589,23 +542,13 @@
             const dot = document.getElementById('ws-dot');
             const statusText = document.getElementById('ws-status-text');
 
-            if (conectado) {
-                pulse.classList.remove('bg-rose-400');
-                pulse.classList.add('bg-emerald-400');
-                dot.classList.remove('bg-rose-400');
-                dot.classList.add('bg-emerald-400');
-                statusText.classList.remove('text-rose-400');
-                statusText.classList.add('text-emerald-400');
-                statusText.textContent = 'Monitor en Vivo';
-            } else {
-                pulse.classList.remove('bg-emerald-400');
-                pulse.classList.add('bg-rose-400');
-                dot.classList.remove('bg-emerald-400');
-                dot.classList.add('bg-rose-400');
-                statusText.classList.remove('text-emerald-400');
-                statusText.classList.add('text-rose-400');
-                statusText.textContent = 'Reconectando...';
-            }
+            pulse.classList.toggle('bg-emerald-400', conectado);
+            pulse.classList.toggle('bg-rose-400', !conectado);
+            dot.classList.toggle('bg-emerald-400', conectado);
+            dot.classList.toggle('bg-rose-400', !conectado);
+            statusText.classList.toggle('text-emerald-400', conectado);
+            statusText.classList.toggle('text-rose-400', !conectado);
+            statusText.textContent = conectado ? 'Monitor en Vivo' : 'Reconectando...';
         }
 
         function conectarWebSocket() {
@@ -613,36 +556,25 @@
                 clearTimeout(reconnectTimer);
                 reconnectTimer = null;
             }
-
             pantallaSocket = new WebSocket(socketUrl);
-
-            pantallaSocket.onopen = function () {
-                setEstadoConexion(true);
-            };
-
-            pantallaSocket.onmessage = function (event) {
+            pantallaSocket.onopen = () => setEstadoConexion(true);
+            pantallaSocket.onmessage = (event) => {
                 try {
                     const data = JSON.parse(event.data);
-                    const esNuevoGanador = data.type === 'NUEVO_GANADOR' || data.type === 'notificar_nuevo_ganador';
-                    if (esNuevoGanador && data.ultimo_ganador) {
-                        const tarjeta = insertarOActualizarGanadorEnGrid(data.ultimo_ganador);
-                        ejecutarSpotlightNuevoGanador(data.ultimo_ganador, tarjeta);
+                    if ((data.type === 'NUEVO_GANADOR' || data.type === 'notificar_nuevo_ganador') && data.ultimo_ganador) {
+                        encolarNuevoGanador(data.ultimo_ganador);
                     }
                 } catch (err) {
-                    console.error("Error al procesar mensaje WebSocket:", err);
+                    console.error("Error WebSocket:", err);
                 }
             };
-
-            pantallaSocket.onclose = function () {
+            pantallaSocket.onclose = () => {
                 setEstadoConexion(false);
                 reconnectTimer = setTimeout(conectarWebSocket, 2500);
             };
-
-            pantallaSocket.onerror = function () {
+            pantallaSocket.onerror = () => {
                 setEstadoConexion(false);
-                if (pantallaSocket) {
-                    pantallaSocket.close();
-                }
+                if (pantallaSocket) pantallaSocket.close();
             };
         }
 

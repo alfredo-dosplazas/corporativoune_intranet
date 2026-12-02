@@ -405,6 +405,7 @@ FIREBIRD_DB_PASSWORD = env('FIREBIRD_DB_PASSWORD')
 _client_lib = FIREBIRD_API_PATH
 if _client_lib:
     from firebird.driver import driver_config
+
     driver_config.fb_client_library.value = _client_lib
 
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 10000

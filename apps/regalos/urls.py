@@ -28,6 +28,7 @@ urlpatterns = [
     path('invitados/importar/<slug:evento_slug>/', views.InvitadoImportView.as_view(), name='import__invitados'),
     path('invitados/pdf/<slug:evento_slug>/', views.InvitadoPDFView.as_view(), name='invitados__pdf'),
     path('invitados/<slug:evento_slug>/', views.InvitadoListView.as_view(), name='invitados__list'),
+    path('invitados/seguimiento/<slug:evento_slug>/', views.InvitadoSeguimientoInvitadosView.as_view(), name='invitados__rh_seguimiento'),
 
     # =========================================================================
     # 3. Regalos por evento y detalle/edición por pk
