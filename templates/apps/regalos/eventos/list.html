@@ -6,13 +6,18 @@
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
 
             <!-- TÍTULO DE LA VISTA + BOTÓN CREAR -->
-            <div class="flex items-center gap-2 shrink-0">
-                <span class="icon-[tabler--gift] text-primary text-base"></span>
-                <h1 class="font-bold text-xs sm:text-sm text-base-content tracking-tight">Eventos</h1>
+            <div class="flex items-center justify-between sm:justify-start gap-2 shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="icon-[tabler--calendar-event] text-primary text-base"></span>
+                    <h1 class="font-bold text-sm text-base-content tracking-tight">Eventos</h1>
+                    <span class="badge badge-ghost badge-xs sm:hidden font-bold">
+                        {{ table.page.paginator.count|default:"0" }}
+                    </span>
+                </div>
 
                 {% if perms.regalos.add_evento %}
                     <a href="{% url 'regalos:eventos__create' %}"
-                       class="btn btn-primary btn-xs gap-1 font-medium shadow-2xs ml-1">
+                       class="btn btn-primary btn-sm sm:btn-xs gap-1 font-medium shadow-2xs">
                         <span class="icon-[tabler--plus] text-xs"></span>
                         <span>Nuevo</span>
                     </a>
@@ -36,34 +41,35 @@
                         </span>
 
                         <input
-                                type="text"
+                                type="search"
+                                inputmode="search"
                                 name="q"
                                 value="{{ request.GET.q|default:'' }}"
                                 placeholder="Buscar evento..."
-                                class="input input-xs w-full pl-7 pr-3 bg-base-100 border-base-300 focus:border-primary focus:outline-none text-xs rounded-md h-7"
+                                class="input input-sm sm:input-xs w-full pl-8 sm:pl-7 pr-3 bg-base-100 border-base-300 focus:border-primary focus:outline-none text-xs rounded-md h-9 sm:h-7"
                         />
                     </div>
                 </form>
 
-                <!-- BOTÓN QUE DISPARA EL MODAL DE FILTROS -->
+                <!-- BOTÓN MODAL DE FILTROS -->
                 <button type="button"
                         onclick="modal_filtros.showModal()"
-                        class="btn btn-ghost btn-xs h-7 min-h-0 px-2 border border-base-300 bg-base-100 font-normal text-xs text-base-content/70 relative">
-                    <span class="icon-[tabler--adjustments-horizontal] text-xs"></span>
+                        class="btn btn-ghost btn-sm sm:btn-xs h-9 sm:h-7 min-h-0 px-2.5 sm:px-2 border border-base-300 bg-base-100 font-normal text-xs text-base-content/70 relative">
+                    <span class="icon-[tabler--adjustments-horizontal] text-sm sm:text-xs"></span>
                     <span class="hidden sm:inline">Filtros</span>
                     {% if request.GET.estado or request.GET.categoria or request.GET.fecha %}
                         <span class="badge badge-primary badge-xs size-2 p-0 rounded-full absolute -top-1 -right-1"></span>
                     {% endif %}
                 </button>
 
-                <!-- MENÚ EXPORTAR / IMPRIMIR -->
+                <!-- MENÚ EXPORTAR -->
                 <div class="dropdown dropdown-end">
                     <button tabindex="0"
-                            class="btn btn-ghost btn-xs btn-square h-7 w-7 border border-base-300 bg-base-100">
-                        <span class="icon-[tabler--dots-vertical] text-xs"></span>
+                            class="btn btn-ghost btn-sm sm:btn-xs btn-square h-9 w-9 sm:h-7 sm:w-7 border border-base-300 bg-base-100">
+                        <span class="icon-[tabler--dots-vertical] text-sm sm:text-xs"></span>
                     </button>
                     <ul tabindex="0"
-                        class="dropdown-content menu menu-xs bg-base-100 rounded-md border border-base-200 shadow-lg w-36 z-50 p-1">
+                        class="dropdown-content menu menu-sm sm:menu-xs bg-base-100 rounded-md border border-base-200 shadow-lg w-36 z-50 p-1">
                         <li>
                             <a href="{% querystring "_export"="xls" %}" target="_blank">
                                 <span class="icon-[tabler--file-spreadsheet]"></span> Excel
@@ -72,21 +78,19 @@
                     </ul>
                 </div>
 
-                <!-- CONTADOR + CAMBIADOR DE VISTA -->
+                <!-- CONTADOR + CAMBIADOR DE VISTA (DESKTOP) -->
                 <div class="hidden sm:flex items-center gap-1.5 border-l border-base-300 pl-2 text-xs text-base-content/60">
                     <span class="text-[11px] whitespace-nowrap">
                         <span class="font-bold text-base-content">{{ table.page.paginator.count|default:"0" }}</span>
                     </span>
 
                     <div class="join border border-base-300 rounded p-0.5 bg-base-100">
-                        <!-- Botón Tabla / Lista -->
                         <a href="{% querystring "view"="list" %}"
                            class="join-item btn btn-xs btn-ghost btn-square h-5 w-5 min-h-0 {% if view_mode == 'list' %}btn-active text-primary{% endif %}"
                            title="Vista de lista">
                             <span class="icon-[tabler--list] text-xs"></span>
                         </a>
 
-                        <!-- Botón Cards / Kanban -->
                         <a href="{% querystring "view"="kanban" %}"
                            class="join-item btn btn-xs btn-ghost btn-square h-5 w-5 min-h-0 {% if view_mode == 'kanban' %}btn-active text-primary{% endif %}"
                            title="Vista de tarjetas">
@@ -103,13 +107,13 @@
             <div class="flex items-center gap-1.5 flex-wrap pt-1 border-t border-base-200/60 mt-1">
                 {% if request.GET.q %}
                     <a href="{% querystring 'q'="" %}"
-                       class="badge badge-ghost border-base-300 badge-xs gap-1 text-[10px] h-4.5">
+                       class="badge badge-ghost border-base-300 badge-xs gap-1 text-[10px] h-5">
                         <span>"{{ request.GET.q }}"</span>
                         <span class="icon-[tabler--x] text-[9px]"></span>
                     </a>
                 {% endif %}
                 <a href="{% url 'regalos:eventos__list' %}?clean_filter=1"
-                   class="text-[10px] text-primary hover:underline ml-1">Limpiar</a>
+                   class="text-[11px] text-primary hover:underline ml-1">Limpiar</a>
             </div>
         {% endif %}
     </c-slot>
@@ -121,29 +125,76 @@
 
     <!-- VISTA TARJETAS / KANBAN / MOBILE -->
     <div class="{% if view_mode == 'kanban' %}block{% else %}block sm:hidden{% endif %}">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-2">
-            {% for regalo in object_list %}
-{#                <c-apps.regalos.card :regalo="regalo"/>#}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 p-2">
+            {% for evento in object_list %}
+                <div class="card bg-base-100 border border-base-200 shadow-xs rounded-xl p-3.5 flex flex-col gap-2.5">
+                    <!-- Fila superior: Nombre + Estado -->
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <h2 class="link link-primary font-bold text-sm text-base-content truncate leading-tight">
+                                <a href="{% url 'regalos:eventos__detail' evento.id %}">{{ evento.nombre }}</a>
+                            </h2>
+                            <p class="text-[11px] text-base-content/60 truncate mt-0.5">
+                                {{ evento.empresa|default:"General" }}
+                                {% if evento.sede %} • {{ evento.sede }}{% endif %}
+                            </p>
+                        </div>
+
+                        {% if evento.activo %}
+                            <span class="badge badge-success badge-xs font-semibold shrink-0">Activo</span>
+                        {% else %}
+                            <span class="badge badge-ghost badge-xs shrink-0">Inactivo</span>
+                        {% endif %}
+                    </div>
+
+                    <!-- Fecha -->
+                    <div class="flex items-center gap-1.5 text-[11px] text-base-content/70 font-mono">
+                        <span class="icon-[tabler--calendar] text-xs text-primary"></span>
+                        <span>{{ evento.fecha_evento|date:"d M Y, H:i" }}</span>
+                    </div>
+
+                    <!-- Acciones rápidas táctiles -->
+                    <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-base-200 flex-wrap">
+                        <a href="{% url 'regalos:invitados__list' evento.slug %}"
+                           class="btn btn-sm btn-ghost border border-base-300 h-8 min-h-0 px-2.5 text-xs gap-1">
+                            <span class="icon-[tabler--users] text-sm"></span>
+                            <span>Invitados</span>
+                        </a>
+
+                        <a href="{% url 'regalos:canjear_regalo' evento.slug %}"
+                           class="btn btn-sm btn-primary h-8 min-h-0 px-2.5 text-xs gap-1">
+                            <span class="icon-[tabler--qrcode] text-sm"></span>
+                            <span>Canjear</span>
+                        </a>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <c-apps.regalos.eventos.table.actions :record="evento" prefix="card"/>
+                        </div>
+                    </div>
+
+
+                </div>
             {% empty %}
-                <div class="col-span-full text-center py-8 text-base-content/50 text-xs">
-                    No se encontraron regalos.
+                <div class="col-span-full text-center py-10 text-base-content/50 text-xs">
+                    No se encontraron eventos.
                 </div>
             {% endfor %}
         </div>
 
-        <!-- Paginación para el modo Cards / Kanban -->
+        <!-- Paginación Mobile / Kanban -->
         {% if table.page %}
             <div class="flex items-center justify-between p-3 border-t border-base-200 bg-base-100 rounded-b-lg mt-2">
-                <span class="text-[11px] text-base-content/60">
-                    Página {{ table.page.number }} de {{ table.paginator.num_pages }}
+                <span class="text-xs text-base-content/60">
+                    Pág. {{ table.page.number }} de {{ table.paginator.num_pages }}
                 </span>
                 <div class="join">
                     {% if table.page.has_previous %}
-                        <a href="?page={{ table.page.previous_page_number }}"
-                           class="join-item btn btn-xs border-base-300">Anterior</a>
+                        <a href="{% querystring 'page'=table.page.previous_page_number %}"
+                           class="join-item btn btn-sm border-base-300">‹ Anterior</a>
                     {% endif %}
                     {% if table.page.has_next %}
-                        <a href="?page={{ table.page.next_page_number }}" class="join-item btn btn-xs border-base-300">Siguiente</a>
+                        <a href="{% querystring 'page'=table.page.next_page_number %}"
+                           class="join-item btn btn-sm border-base-300">Siguiente ›</a>
                     {% endif %}
                 </div>
             </div>
@@ -154,7 +205,6 @@
     <dialog id="modal_filtros" class="modal modal-bottom sm:modal-middle">
         <div class="modal-box p-4 bg-base-100 border border-base-200">
 
-            <!-- ENCABEZADO MODAL -->
             <div class="flex items-center justify-between border-b border-base-200 pb-2 mb-3">
                 <div class="flex items-center gap-2">
                     <span class="icon-[tabler--adjustments-horizontal] text-primary text-base"></span>
@@ -165,31 +215,27 @@
                 </form>
             </div>
 
-            <!-- FORMULARIO DE FILTROS COMPLETO -->
             <form method="get" action="" id="advanced-filter-form" class="space-y-3 text-xs">
                 {% if request.GET.q %}
                     <input type="hidden" name="q" value="{{ request.GET.q }}">
                 {% endif %}
 
-                <!-- Renderizado de campos de django-filter -->
                 <div class="space-y-2">
                     {{ filter.form }}
                 </div>
 
-                <!-- ACCIONES DEL MODAL -->
                 <div class="modal-action border-t border-base-200 pt-3 mt-4 flex items-center justify-end gap-2">
                     <a href="{% url 'regalos:eventos__list' %}?clean_filter=1"
-                       class="btn btn-ghost btn-xs text-xs font-normal">
+                       class="btn btn-ghost btn-sm sm:btn-xs text-xs font-normal">
                         Limpiar filtros
                     </a>
-                    <button type="submit" class="btn btn-primary btn-xs px-4">
+                    <button type="submit" class="btn btn-primary btn-sm sm:btn-xs px-4">
                         Aplicar Filtros
                     </button>
                 </div>
             </form>
         </div>
 
-        <!-- BACKDROP -->
         <form method="dialog" class="modal-backdrop">
             <button>close</button>
         </form>

@@ -6,13 +6,18 @@
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
 
             <!-- TÍTULO DE LA VISTA + BOTÓN CREAR -->
-            <div class="flex items-center gap-2 shrink-0">
-                <span class="icon-[tabler--gift] text-primary text-base"></span>
-                <h1 class="font-bold text-xs sm:text-sm text-base-content tracking-tight">Regalos</h1>
+            <div class="flex items-center justify-between sm:justify-start gap-2 shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="icon-[tabler--gift] text-primary text-base"></span>
+                    <h1 class="font-bold text-sm text-base-content tracking-tight">Regalos</h1>
+                    <span class="badge badge-ghost badge-xs sm:hidden font-bold">
+                        {{ table.page.paginator.count|default:"0" }}
+                    </span>
+                </div>
 
                 {% if perms.regalos.add_regalo %}
                     <a href="{% url 'regalos:create' evento.slug %}"
-                       class="btn btn-primary btn-xs gap-1 font-medium shadow-2xs ml-1">
+                       class="btn btn-primary btn-sm sm:btn-xs gap-1 font-medium shadow-2xs">
                         <span class="icon-[tabler--plus] text-xs"></span>
                         <span>Nuevo</span>
                     </a>
@@ -36,20 +41,21 @@
                         </span>
 
                         <input
-                                type="text"
+                                type="search"
+                                inputmode="search"
                                 name="q"
                                 value="{{ request.GET.q|default:'' }}"
                                 placeholder="Buscar regalo, destinatario..."
-                                class="input input-xs w-full pl-7 pr-3 bg-base-100 border-base-300 focus:border-primary focus:outline-none text-xs rounded-md h-7"
+                                class="input input-sm sm:input-xs w-full pl-8 sm:pl-7 pr-3 bg-base-100 border-base-300 focus:border-primary focus:outline-none text-xs rounded-md h-9 sm:h-7"
                         />
                     </div>
                 </form>
 
-                <!-- BOTÓN QUE DISPARA EL MODAL DE FILTROS -->
+                <!-- BOTÓN MODAL DE FILTROS -->
                 <button type="button"
                         onclick="modal_filtros.showModal()"
-                        class="btn btn-ghost btn-xs h-7 min-h-0 px-2 border border-base-300 bg-base-100 font-normal text-xs text-base-content/70 relative">
-                    <span class="icon-[tabler--adjustments-horizontal] text-xs"></span>
+                        class="btn btn-ghost btn-sm sm:btn-xs h-9 sm:h-7 min-h-0 px-2.5 sm:px-2 border border-base-300 bg-base-100 font-normal text-xs text-base-content/70 relative">
+                    <span class="icon-[tabler--adjustments-horizontal] text-sm sm:text-xs"></span>
                     <span class="hidden sm:inline">Filtros</span>
                     {% if request.GET.estado or request.GET.categoria or request.GET.fecha %}
                         <span class="badge badge-primary badge-xs size-2 p-0 rounded-full absolute -top-1 -right-1"></span>
@@ -59,11 +65,11 @@
                 <!-- MENÚ EXPORTAR / IMPRIMIR -->
                 <div class="dropdown dropdown-end">
                     <button tabindex="0"
-                            class="btn btn-ghost btn-xs btn-square h-7 w-7 border border-base-300 bg-base-100">
-                        <span class="icon-[tabler--dots-vertical] text-xs"></span>
+                            class="btn btn-ghost btn-sm sm:btn-xs btn-square h-9 w-9 sm:h-7 sm:w-7 border border-base-300 bg-base-100">
+                        <span class="icon-[tabler--dots-vertical] text-sm sm:text-xs"></span>
                     </button>
                     <ul tabindex="0"
-                        class="dropdown-content menu menu-xs bg-base-100 rounded-md border border-base-200 shadow-lg w-36 z-50 p-1">
+                        class="dropdown-content menu menu-sm sm:menu-xs bg-base-100 rounded-md border border-base-200 shadow-lg w-40 z-50 p-1">
                         <li>
                             <a href="{% url 'regalos:import_regalos' evento.slug %}">
                                 <span class="icon-[ant-design--upload-outlined]"></span> Importar
@@ -75,28 +81,26 @@
                             </a>
                         </li>
                         <li>
-                            <a href="{% url "regalos:export" evento.slug %}" target="_blank">
+                            <a href="{% url 'regalos:export' evento.slug %}" target="_blank">
                                 <span class="icon-[tabler--file-spreadsheet]"></span> Excel
                             </a>
                         </li>
                     </ul>
                 </div>
 
-                <!-- CONTADOR + CAMBIADOR DE VISTA -->
+                <!-- CONTADOR + CAMBIADOR DE VISTA (DESKTOP) -->
                 <div class="hidden sm:flex items-center gap-1.5 border-l border-base-300 pl-2 text-xs text-base-content/60">
                     <span class="text-[11px] whitespace-nowrap">
                         <span class="font-bold text-base-content">{{ table.page.paginator.count|default:"0" }}</span>
                     </span>
 
                     <div class="join border border-base-300 rounded p-0.5 bg-base-100">
-                        <!-- Botón Tabla / Lista -->
                         <a href="{% querystring "view"="list" %}"
                            class="join-item btn btn-xs btn-ghost btn-square h-5 w-5 min-h-0 {% if view_mode == 'list' %}btn-active text-primary{% endif %}"
                            title="Vista de lista">
                             <span class="icon-[tabler--list] text-xs"></span>
                         </a>
 
-                        <!-- Botón Cards / Kanban -->
                         <a href="{% querystring "view"="kanban" %}"
                            class="join-item btn btn-xs btn-ghost btn-square h-5 w-5 min-h-0 {% if view_mode == 'kanban' %}btn-active text-primary{% endif %}"
                            title="Vista de tarjetas">
@@ -113,27 +117,27 @@
             <div class="flex items-center gap-1.5 flex-wrap pt-1 border-t border-base-200/60 mt-1">
                 {% if request.GET.q %}
                     <a href="{% querystring 'q'="" %}"
-                       class="badge badge-ghost border-base-300 badge-xs gap-1 text-[10px] h-4.5">
+                       class="badge badge-ghost border-base-300 badge-xs gap-1 text-[10px] h-5">
                         <span>"{{ request.GET.q }}"</span>
                         <span class="icon-[tabler--x] text-[9px]"></span>
                     </a>
                 {% endif %}
                 {% if request.GET.estado %}
                     <a href="{% querystring 'estado'="" %}"
-                       class="badge badge-info badge-outline badge-xs gap-1 text-[10px] h-4.5">
+                       class="badge badge-info badge-outline badge-xs gap-1 text-[10px] h-5">
                         <span>Estado: {{ request.GET.estado }}</span>
                         <span class="icon-[tabler--x] text-[9px]"></span>
                     </a>
                 {% endif %}
                 {% if request.GET.categoria %}
                     <a href="{% querystring 'categoria'="" %}"
-                       class="badge badge-secondary badge-outline badge-xs gap-1 text-[10px] h-4.5">
+                       class="badge badge-secondary badge-outline badge-xs gap-1 text-[10px] h-5">
                         <span>Categoría: {{ request.GET.categoria }}</span>
                         <span class="icon-[tabler--x] text-[9px]"></span>
                     </a>
                 {% endif %}
                 <a href="{% url 'regalos:list' evento.slug %}?clean_filter=1"
-                   class="text-[10px] text-primary hover:underline ml-1">Limpiar</a>
+                   class="text-[11px] text-primary hover:underline ml-1">Limpiar</a>
             </div>
         {% endif %}
     </c-slot>
@@ -172,29 +176,30 @@
 
     <!-- VISTA TARJETAS / KANBAN / MOBILE -->
     <div class="{% if view_mode == 'kanban' %}block{% else %}block sm:hidden{% endif %}">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-2">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 p-2">
             {% for regalo in object_list %}
                 <c-apps.regalos.card :regalo="regalo"/>
             {% empty %}
-                <div class="col-span-full text-center py-8 text-base-content/50 text-xs">
+                <div class="col-span-full text-center py-10 text-base-content/50 text-xs">
                     No se encontraron regalos.
                 </div>
             {% endfor %}
         </div>
 
-        <!-- Paginación para el modo Cards / Kanban -->
+        <!-- Paginación Mobile / Kanban (conserva filtros) -->
         {% if table.page %}
             <div class="flex items-center justify-between p-3 border-t border-base-200 bg-base-100 rounded-b-lg mt-2">
-                <span class="text-[11px] text-base-content/60">
-                    Página {{ table.page.number }} de {{ table.paginator.num_pages }}
+                <span class="text-xs text-base-content/60">
+                    Pág. {{ table.page.number }} de {{ table.paginator.num_pages }}
                 </span>
                 <div class="join">
                     {% if table.page.has_previous %}
-                        <a href="?page={{ table.page.previous_page_number }}"
-                           class="join-item btn btn-xs border-base-300">Anterior</a>
+                        <a href="{% querystring 'page'=table.page.previous_page_number %}"
+                           class="join-item btn btn-sm border-base-300">‹ Anterior</a>
                     {% endif %}
                     {% if table.page.has_next %}
-                        <a href="?page={{ table.page.next_page_number }}" class="join-item btn btn-xs border-base-300">Siguiente</a>
+                        <a href="{% querystring 'page'=table.page.next_page_number %}"
+                           class="join-item btn btn-sm border-base-300">Siguiente ›</a>
                     {% endif %}
                 </div>
             </div>
@@ -205,7 +210,6 @@
     <dialog id="modal_filtros" class="modal modal-bottom sm:modal-middle">
         <div class="modal-box p-4 bg-base-100 border border-base-200">
 
-            <!-- ENCABEZADO MODAL -->
             <div class="flex items-center justify-between border-b border-base-200 pb-2 mb-3">
                 <div class="flex items-center gap-2">
                     <span class="icon-[tabler--adjustments-horizontal] text-primary text-base"></span>
@@ -216,31 +220,27 @@
                 </form>
             </div>
 
-            <!-- FORMULARIO DE FILTROS COMPLETO -->
             <form method="get" action="" id="advanced-filter-form" class="space-y-3 text-xs">
                 {% if request.GET.q %}
                     <input type="hidden" name="q" value="{{ request.GET.q }}">
                 {% endif %}
 
-                <!-- Renderizado de campos de django-filter -->
                 <div class="space-y-2">
                     {{ filter.form }}
                 </div>
 
-                <!-- ACCIONES DEL MODAL -->
                 <div class="modal-action border-t border-base-200 pt-3 mt-4 flex items-center justify-end gap-2">
                     <a href="{% url 'regalos:list' evento.slug %}?clean_filter=1"
-                       class="btn btn-ghost btn-xs text-xs font-normal">
+                       class="btn btn-ghost btn-sm sm:btn-xs text-xs font-normal">
                         Limpiar filtros
                     </a>
-                    <button type="submit" class="btn btn-primary btn-xs px-4">
+                    <button type="submit" class="btn btn-primary btn-sm sm:btn-xs px-4">
                         Aplicar Filtros
                     </button>
                 </div>
             </form>
         </div>
 
-        <!-- BACKDROP -->
         <form method="dialog" class="modal-backdrop">
             <button>close</button>
         </form>
@@ -266,7 +266,6 @@
                 }
             }
 
-            // Evento "Seleccionar todos"
             if (selectAllCheckbox) {
                 selectAllCheckbox.addEventListener('change', function () {
                     rowCheckboxes.forEach(checkbox => {
@@ -276,7 +275,6 @@
                 });
             }
 
-            // Eventos en cada checkbox individual de las filas
             rowCheckboxes.forEach(checkbox => {
                 checkbox.addEventListener('change', function () {
                     actualizarBarraBulk();
@@ -287,7 +285,6 @@
             });
         });
 
-        // Función global que ejecuta la acción masiva vía AJAX
         function ejecutarAccionMasiva(action) {
             const checkedBoxes = document.querySelectorAll('.bulk-row-checkbox:checked');
             const ids = Array.from(checkedBoxes).map(cb => cb.value);
@@ -299,29 +296,22 @@
                 mensajeConfirmacion = `¡Atención! Estás a punto de eliminar ${ids.length} regalo(s). ¿Deseas continuar?`;
             }
 
-            if (!confirm(mensajeConfirmacion)) {
-                return;
-            }
+            if (!confirm(mensajeConfirmacion)) return;
 
-            // Preparar FormData para la petición POST
             const formData = new FormData();
             formData.append('action', action);
             ids.forEach(id => formData.append('ids[]', id));
 
-            // Obtener el token CSRF de Django de las cookies
             const csrftoken = getCookie('csrftoken');
 
             fetch("{% url 'regalos:api_bulk_regalos' evento.slug %}", {
                 method: 'POST',
-                headers: {
-                    'X-CSRFToken': csrftoken
-                },
+                headers: {'X-CSRFToken': csrftoken},
                 body: formData
             })
                 .then(response => response.json())
                 .then(data => {
                     if (data.status === 'success') {
-                        // Recargar la página para ver los cambios aplicados
                         window.location.reload();
                     } else {
                         alert('Error: ' + data.message);
@@ -333,7 +323,6 @@
                 });
         }
 
-        // Utilidad auxiliar para leer la cookie CSRF en Django
         function getCookie(name) {
             let cookieValue = null;
             if (document.cookie && document.cookie !== '') {
