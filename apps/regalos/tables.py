@@ -54,15 +54,9 @@ class InvitadoTable(TableWithActions):
 
     nombre_completo = tables.Column(verbose_name="Colaborador", accessor='nombre_completo')
 
-    asistio = BooleanColumn(verbose_name="Asistencia",
-                            attrs={
-                                'td': {'class': 'text-center'},
-                                'th': {'class': 'text-center'}
-                            })
-
     class Meta:
         model = Invitado
-        fields = ['foto', 'nombre_completo', 'grupo', 'observaciones', 'asistio', 'categoria', 'telefono',
+        fields = ['foto', 'nombre_completo', 'grupo', 'categoria', 'telefono',
                   'qr_enviado_en', 'confirmacion_recibida']
         row_attrs = {
             'style': lambda record: _estilo_fila_categoria(record).get('style', ''),

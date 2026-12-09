@@ -1,3 +1,4 @@
+{% load qrs %}
 {% comment %}
   Acepta 'prefix' de forma opcional (por defecto "table")
 {% endcomment %}
@@ -10,144 +11,175 @@
         <li>
             <button type="button"
                     onclick="qr_invitado_modal_{{ prefix }}_{{ record.pk }}.showModal()"
-                    class="flex items-center gap-1.5 py-1 text-xs">
-                <span class="icon-[tabler--qrcode] text-xs text-primary shrink-0"></span>
-                <span>Ver Código QR</span>
+                    class="flex items-center gap-2 py-1.5 text-xs font-medium">
+                <span class="icon-[tabler--qrcode] text-sm text-primary shrink-0"></span>
+                <span>Ver código QR</span>
             </button>
         </li>
     {% endif %}
 
-    <!-- 1. VER CÓDIGO QR -->
-{#    {% if perms.regalos.enviar_qr_invitado %}#}
-{#        <li>#}
-{#            <a href="{% url 'regalos:invitados__enviar_qr' record.pk %}">Envíar qr por Whatsapp</a>#}
-{#        </li>#}
-{#    {% endif %}#}
-
-    <!-- 2. EDITAR INVITADO -->
-    {% if perms.regalos.change_invitado %}
+    <!-- 2. ENVIAR QR POR WHATSAPP -->
+    {% if perms.regalos.enviar_qr_invitado %}
         <li>
-            <a href="{% url 'regalos:invitados__update' record.pk %}"
-               class="flex items-center gap-1.5 py-1 text-xs">
-                <span class="icon-[tabler--edit] text-xs text-base-content/60 shrink-0"></span>
-                <span>Editar</span>
+            <a href="{% url 'regalos:invitados__enviar_qr' record.pk %}"
+               class="flex items-center gap-2 py-1.5 text-xs">
+                <span class="icon-[tabler--brand-whatsapp] text-sm text-success shrink-0"></span>
+                <span>Enviar QR por WhatsApp</span>
             </a>
         </li>
     {% endif %}
 
-    <!-- 3. ELIMINAR INVITADO -->
+    <!-- 3. EDITAR INVITADO -->
+    {% if perms.regalos.change_invitado %}
+        <li>
+            <a href="{% url 'regalos:invitados__update' record.pk %}"
+               class="flex items-center gap-2 py-1.5 text-xs">
+                <span class="icon-[tabler--edit] text-sm text-base-content/70 shrink-0"></span>
+                <span>Editar invitado</span>
+            </a>
+        </li>
+    {% endif %}
+
+    <!-- 4. ELIMINAR INVITADO -->
     {% if perms.regalos.delete_invitado %}
-        <li class="my-0.5 border-t border-base-200"></li>
+        <li class="my-1 border-t border-base-200"></li>
         <li>
             <button type="button"
-                    class="flex items-center gap-1.5 py-1 text-xs text-error hover:bg-error/10"
+                    class="flex items-center gap-2 py-1.5 text-xs text-error hover:bg-error/10 focus:bg-error/10"
                     onclick="invitado_delete_modal_{{ prefix }}_{{ record.pk }}.showModal()">
-                <span class="icon-[tabler--trash] text-xs shrink-0"></span>
+                <span class="icon-[tabler--trash] text-sm shrink-0"></span>
                 <span>Eliminar</span>
             </button>
         </li>
     {% endif %}
 
-    <!-- MODAL PARA VER EL CÓDIGO QR DEL INVITADO -->
-    {% if perms.regalos.view_invitado %}
-        <dialog id="qr_invitado_modal_{{ prefix }}_{{ record.pk }}" class="modal modal-bottom sm:modal-middle">
-            <div class="modal-box w-full p-5 bg-base-100 text-center border border-base-200 shadow-2xl overflow-x-hidden">
-                <form method="dialog">
-                    <button class="btn btn-xs btn-circle btn-ghost absolute right-2.5 top-2.5 text-base-content/50">✕
-                    </button>
-                </form>
-
-                <div class="mb-3 px-2">
-                    <span class="badge badge-primary badge-outline text-[10px] font-bold">Invitado</span>
-                    <!-- Nombre completo del invitado con protección contra desbordamiento -->
-                    <h3 class="text-sm font-bold text-base-content mt-1 break-words line-clamp-2 leading-tight"
-                        title="{{ record.nombre_completo }}">
-                        {{ record.nombre_completo }}
-                    </h3>
-                    <p class="text-[11px] text-base-content/70 mt-0.5">
-                        Evento: <span class="font-semibold text-base-content">{{ record.evento.nombre }}</span>
-                    </p>
-                </div>
-
-                <!-- CONTENEDOR DEL QR -->
-                <div class="bg-white p-3 rounded-xl border border-base-200 inline-block shadow-inner my-2 max-w-full">
-                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data={{ record.codigo_qr }}"
-                         alt="QR Invitado"
-                         class="w-44 h-44 max-w-full object-contain mx-auto"/>
-                </div>
-
-                <!-- Código UUID del QR -->
-                <p class="text-[10px] font-mono text-base-content/60 mt-1 select-all break-all px-2">
-                    {{ record.codigo_qr }}
-                </p>
-
-                <!-- Si tienes una URL de canje o perfil para el invitado, puedes mostrarla aquí (opcional) -->
-                {% if record.get_canjeo_url %}
-                    <p class="text-[10px] font-mono text-base-content/60 mt-1 select-all break-all px-2">
-                        <a class="link link-primary" href="{{ record.get_canjeo_url }}">{{ record.get_canjeo_url }}</a>
-                    </p>
-                {% endif %}
-
-                <div class="mt-4 pt-3 border-t border-base-200 flex justify-center gap-2">
-                    <a href="{% url 'regalos:invitados__pdf' record.evento.slug %}{% querystring pk=record.pk %}"
-                       target="_blank"
-                       class="btn btn-primary btn-xs gap-1">
-                        <span class="icon-[tabler--printer] text-xs"></span>
-                        <span>Imprimir Credencial / QR</span>
-                    </a>
-                </div>
-            </div>
-            <form method="dialog" class="modal-backdrop bg-neutral/40 backdrop-blur-2xs">
-                <button>close</button>
-            </form>
-        </dialog>
-    {% endif %}
-
-    <!-- MODAL DE ELIMINACIÓN -->
-    {% if perms.regalos.delete_invitado %}
-        <dialog id="invitado_delete_modal_{{ prefix }}_{{ record.pk }}" class="modal modal-bottom sm:modal-middle">
-            <div class="modal-box max-w-sm w-full p-4 bg-base-100 border border-base-200 shadow-2xl overflow-x-hidden">
-                <form method="dialog">
-                    <button class="btn btn-xs btn-circle btn-ghost absolute right-2.5 top-2.5 text-base-content/50">✕
-                    </button>
-                </form>
-
-                <div class="flex items-start gap-2.5 mb-3">
-                    <div class="p-2 bg-error/10 text-error rounded-full shrink-0">
-                        <span class="icon-[tabler--alert-triangle] text-base block"></span>
-                    </div>
-                    <div class="pr-4 min-w-0 flex-1">
-                        <h3 class="text-xs font-bold text-base-content uppercase tracking-wider">¿Eliminar
-                            Invitado?</h3>
-                        <p class="text-[11px] text-base-content/70 mt-0.5 break-words">
-                            Se eliminará permanentemente el invitado
-                            <span class="font-bold text-base-content break-words">{{ record.nombre_completo|default:record.pk }}</span>.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="bg-base-200/50 border border-base-200 rounded p-2 text-[10px] text-base-content/70 mb-4 flex gap-1.5 items-center">
-                    <span class="icon-[tabler--info-circle] text-warning text-xs shrink-0"></span>
-                    <span>Esta acción no se puede deshacer y borrará los datos asociados.</span>
-                </div>
-
-                <div class="flex items-center justify-end gap-2 pt-2 border-t border-base-200">
-                    <form method="dialog">
-                        <button class="btn btn-ghost btn-xs font-normal">Cancelar</button>
-                    </form>
-                    <form action="{% url 'regalos:invitados__delete' record.pk %}" method="post">
-                        {% csrf_token %}
-                        <button class="btn btn-error btn-xs gap-1 font-medium text-white shadow-2xs">
-                            <span class="icon-[tabler--trash] text-xs"></span>
-                            <span>Confirmar</span>
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            <form method="dialog" class="modal-backdrop bg-neutral/40 backdrop-blur-2xs">
-                <button>close</button>
-            </form>
-        </dialog>
-    {% endif %}
 </c-table.actions>
+
+<!-- ========================================== -->
+<!-- MODALES (Fuera del dropdown para evitar conflictos de estilos y eventos) -->
+<!-- ========================================== -->
+
+<!-- MODAL PARA VER EL CÓDIGO QR DEL INVITADO -->
+{% if perms.regalos.view_invitado %}
+    <dialog id="qr_invitado_modal_{{ prefix }}_{{ record.pk }}" class="modal modal-bottom sm:modal-middle">
+        <div class="modal-box max-w-sm w-full p-5 bg-base-100 text-center border border-base-200 shadow-2xl overflow-x-hidden">
+            <form method="dialog">
+                <button aria-label="Cerrar"
+                        class="btn btn-xs btn-circle btn-ghost absolute right-3 top-3 text-base-content/50 hover:text-base-content">
+                    ✕
+                </button>
+            </form>
+
+            <div class="mb-3 px-4">
+                <span class="badge badge-primary badge-soft text-[10px] font-bold uppercase tracking-wider">
+                    Pase de Invitado
+                </span>
+                <h3 class="text-base font-bold text-base-content mt-1.5 break-words line-clamp-2 leading-snug"
+                    title="{{ record.nombre_completo }}">
+                    {{ record.nombre_completo }}
+                </h3>
+                <p class="text-xs text-base-content/70 mt-0.5 truncate">
+                    Evento: <span class="font-semibold text-base-content">{{ record.evento.nombre }}</span>
+                </p>
+            </div>
+
+            <!-- CONTENEDOR DEL QR -->
+            <div class="bg-white p-3.5 rounded-2xl border border-base-200 inline-block shadow-xs my-2">
+                <img src="{{ record.codigo_qr|qr_data_uri }}"
+                     alt="Código QR de {{ record.nombre_completo }}"
+                     class="w-44 h-44 object-contain mx-auto"/>
+            </div>
+
+            <!-- Código UUID del QR -->
+            <div class="mt-1 px-2">
+                <span class="inline-block bg-base-200/70 text-base-content/70 text-[10px] font-mono px-2 py-0.5 rounded select-all break-all">
+                    {{ record.codigo_qr }}
+                </span>
+            </div>
+
+            <!-- URL de canjeo opcional -->
+            {% if record.get_canjeo_url %}
+                <p class="text-[11px] mt-2 px-2 truncate">
+                    <a class="link link-primary inline-flex items-center gap-1"
+                       href="{{ record.get_canjeo_url }}"
+                       target="_blank">
+                        <span class="icon-[tabler--external-link] text-xs"></span>
+                        <span>Abrir enlace de canje</span>
+                    </a>
+                </p>
+            {% endif %}
+
+            <!-- Acciones contextuales dentro del modal -->
+            <div class="mt-4 pt-3 border-t border-base-200 flex flex-wrap justify-center gap-2">
+                <a href="{% url 'regalos:invitados__pdf' record.evento.slug %}{% querystring pk=record.pk %}"
+                   target="_blank"
+                   class="btn btn-primary btn-xs gap-1.5">
+                    <span class="icon-[tabler--printer] text-xs"></span>
+                    <span>Imprimir PDF</span>
+                </a>
+
+                {% if perms.regalos.enviar_qr_invitado %}
+                    <a href="{% url 'regalos:invitados__enviar_qr' record.pk %}"
+                       class="btn btn-success btn-outline btn-xs gap-1.5">
+                        <span class="icon-[tabler--brand-whatsapp] text-xs"></span>
+                        <span>WhatsApp</span>
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop bg-neutral/40 backdrop-blur-2xs">
+            <button>Cerrar</button>
+        </form>
+    </dialog>
+{% endif %}
+
+<!-- MODAL DE ELIMINACIÓN -->
+{% if perms.regalos.delete_invitado %}
+    <dialog id="invitado_delete_modal_{{ prefix }}_{{ record.pk }}" class="modal modal-bottom sm:modal-middle">
+        <div class="modal-box max-w-sm w-full p-5 bg-base-100 border border-base-200 shadow-2xl overflow-x-hidden">
+            <form method="dialog">
+                <button aria-label="Cerrar"
+                        class="btn btn-xs btn-circle btn-ghost absolute right-3 top-3 text-base-content/50 hover:text-base-content">
+                    ✕
+                </button>
+            </form>
+
+            <div class="flex items-start gap-3 mb-3">
+                <div class="p-2 bg-error/10 text-error rounded-full shrink-0 mt-0.5">
+                    <span class="icon-[tabler--alert-triangle] text-lg block"></span>
+                </div>
+                <div class="pr-4 min-w-0 flex-1">
+                    <h3 class="text-sm font-bold text-base-content">
+                        ¿Eliminar invitado?
+                    </h3>
+                    <p class="text-xs text-base-content/70 mt-1 break-words leading-relaxed">
+                        Estás a punto de eliminar a
+                        <span class="font-semibold text-base-content">{{ record.nombre_completo|default:record.pk }}</span>.
+                    </p>
+                </div>
+            </div>
+
+            <div class="bg-warning/10 border border-warning/20 rounded-lg p-2.5 text-[11px] text-base-content/80 mb-4 flex gap-2 items-start">
+                <span class="icon-[tabler--info-circle] text-warning text-sm shrink-0 mt-0.5"></span>
+                <span>Esta acción es permanente y eliminará también los registros vinculados a este invitado.</span>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-base-200">
+                <form method="dialog">
+                    <button class="btn btn-ghost btn-xs font-medium">Cancelar</button>
+                </form>
+                <form action="{% url 'regalos:invitados__delete' record.pk %}" method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-error btn-xs gap-1.5 font-medium text-white shadow-2xs">
+                        <span class="icon-[tabler--trash] text-xs"></span>
+                        <span>Sí, eliminar</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <form method="dialog" class="modal-backdrop bg-neutral/40 backdrop-blur-2xs">
+            <button>Cerrar</button>
+        </form>
+    </dialog>
+{% endif %}

@@ -29,7 +29,7 @@ def empresa(request):
         empresa = get_empresa_from_ip(ip)
 
     if empresa is None:
-        empresa = Empresa.objects.get(nombre_corto='Dos Plazas')
+        empresa = Empresa.objects.get_or_create(nombre_corto='Dos Plazas')
 
     context = {
         'empresa': empresa

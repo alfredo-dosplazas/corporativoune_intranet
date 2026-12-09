@@ -7,6 +7,7 @@ import re
 import uuid
 from datetime import datetime, time
 from io import BytesIO
+from itertools import groupby
 from typing import Any
 
 import qrcode
@@ -19,7 +20,7 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.db.models import NOT_PROVIDED, Prefetch, Q
+from django.db.models import NOT_PROVIDED, Prefetch, Q, F
 from django.http import JsonResponse, HttpRequest, Http404, HttpResponse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
@@ -49,7 +50,7 @@ from apps.regalos.forms import RegaloForm, EventoForm, InvitadoForm, ImportarReg
 from apps.regalos.helpers import generar_paleta_pastel_impresion, generar_paleta_categoria
 from apps.regalos.inlines import CategoriaRegaloInline
 from apps.regalos.mixins import SedePermissionMixin
-from apps.regalos.models import Regalo, Evento, Invitado, CorridaSorteo
+from apps.regalos.models import Regalo, Evento, Invitado, CorridaSorteo, DetalleCorridaSorteo
 from apps.regalos.resources import RegaloResource, InvitadoResource
 from apps.regalos.services import asignar_regalo_aleatorio, _asignar_regalo_aleatorio
 from apps.regalos.tables import RegaloTable, EventoTable, InvitadoTable, InvitadoSeguimientoTable
@@ -251,8 +252,14 @@ class RegaloListView(
         return context
 
     def get_queryset(self):
-        self.evento = get_object_or_404(Evento, slug=self.kwargs['evento_slug'])
-        return Regalo.objects.filter(evento=self.evento).order_by('numero')
+        self.evento = get_object_or_404(Evento, slug=self.kwargs["evento_slug"])
+        qs = super().get_queryset()
+        qs = (
+            qs.filter(evento=self.evento)
+            .select_related("categoria", "invitado")
+            .order_by("numero")
+        )
+        return qs
 
     def get_breadcrumbs(self):
         return [
@@ -406,7 +413,7 @@ class RegalosExportarExcelView(View):
                 reg.categoria.nombre if reg.categoria else "",
                 reg.numero,
                 reg.nombre or "",
-                "Sí" if reg.destacado else "No",
+                "=TRUE" if reg.destacado else "=FALSE",
                 "Sí" if reg.canjeado else "No",
                 _excel_datetime(reg.fecha_canje),
                 nombre_ganador,
@@ -492,8 +499,77 @@ class RegaloCreateView(
     def get_breadcrumbs(self):
         return [
             {'title': 'Inicio', 'url': reverse('home')},
+            {'title': 'Eventos', 'url': reverse('regalos:eventos__list')},
+            {'title': self.evento, 'url': reverse('regalos:eventos__detail', args=[self.evento.pk])},
             {'title': 'Regalos', 'url': reverse('regalos:list', args=[self.evento.slug])},
             {'title': 'Crear'},
+        ]
+
+
+class RegaloDetailView(
+    PermissionRequiredMixin,
+    SedePermissionMixin,
+    PageTitleMixin,
+    BreadcrumbsMixin,
+    DetailView,
+):
+    permission_required = 'regalos.view_regalo'
+    template_name = 'apps/regalos/detail.html'
+    page_title = 'Detalle del Regalo'
+    model = Regalo
+    context_object_name = 'regalo'
+
+    def get_queryset(self):
+        return (
+            super()
+            .get_queryset()
+            .select_related('evento', 'categoria', 'invitado', 'invitado__categoria')
+        )
+
+    def dispatch(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        self.evento = self.object.evento
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        ganador_nombre = (
+            self.object.invitado.nombre_completo
+            if self.object.invitado
+            else (self.object.ganador_nombre or '')
+        )
+
+        corrida_actual = (
+            self.evento.corridas_sorteo.filter(es_actual=True).first()
+            if self.evento
+            else None
+        )
+        asignacion_sorteo = None
+        if corrida_actual:
+            asignacion_sorteo = (
+                DetalleCorridaSorteo.objects.filter(
+                    corrida=corrida_actual,
+                    regalo=self.object,
+                )
+                .select_related('invitado')
+                .first()
+            )
+
+        context.update({
+            'evento': self.evento,
+            'ganador_nombre': ganador_nombre,
+            'canjeo_url': self.object.get_canjeo_url(),
+            'asignacion_sorteo': asignacion_sorteo,
+        })
+        return context
+
+    def get_breadcrumbs(self):
+        return [
+            {'title': 'Inicio', 'url': reverse('home')},
+            {'title': 'Eventos', 'url': reverse('regalos:eventos__list')},
+            {'title': self.evento, 'url': reverse('regalos:eventos__detail', args=[self.evento.pk])},
+            {'title': 'Regalos', 'url': reverse('regalos:list', args=[self.evento.slug])},
+            {'title': f'#{self.object.numero:03d}'},
         ]
 
 
@@ -534,6 +610,8 @@ class RegaloUpdateView(
     def get_breadcrumbs(self):
         return [
             {'title': 'Inicio', 'url': reverse('home')},
+            {'title': 'Eventos', 'url': reverse('regalos:eventos__list')},
+            {'title': self.evento, 'url': reverse('regalos:eventos__detail', args=[self.evento.pk])},
             {'title': 'Regalos', 'url': reverse('regalos:list', args=[self.evento.slug])},
             {'title': 'Editar'},
         ]
@@ -678,6 +756,26 @@ class RegaloPDFView(
         if pk or codigo_qr:
             return f'ticket_regalo_{pk or codigo_qr}.pdf'
         return f'tickets_regalos_{self.evento.slug}_9x5cm.pdf'
+
+
+class AccesoQrPantallaView(TemplateView):
+    template_name = 'apps/regalos/acceso_qr_pantalla.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        evento = get_object_or_404(Evento, slug=self.kwargs.get('evento_slug'))
+
+        scanner_path = reverse('regalos:canjear_regalo', kwargs={'evento_slug': evento.slug})
+        scanner_url = self.request.build_absolute_uri(scanner_path)
+
+        context['evento'] = evento
+        context['empresas'] = evento.sede.empresas.all()
+        context['scanner_url'] = scanner_url
+        # Si tu modelo Evento tiene campos de Wi-Fi/hotspot, puedes pasarlos como defaults:
+        context['wifi_ssid'] = getattr(evento, 'wifi_ssid', '') or 'Rifa_Evento_2026'
+        context['wifi_password'] = getattr(evento, 'wifi_password', '') or ''
+        context['wifi_security'] = getattr(evento, 'wifi_security', '') or 'WPA'
+        return context
 
 
 class RegaloPantallaView(TemplateView):
@@ -1345,38 +1443,50 @@ class RegalosCanjeadosView(TemplateView):
         evento_slug = self.kwargs.get('evento_slug')
         evento = get_object_or_404(Evento, slug=evento_slug)
 
-        # Obtener todas las corridas históricas de este evento
         corridas = evento.corridas_sorteo.all()
 
-        # Determinar cuál corrida mostrar (por defecto la actual / vigente, o la solicitada por GET)
         corrida_id = self.request.GET.get('corrida')
         if corrida_id:
             corrida_seleccionada = get_object_or_404(CorridaSorteo, id=corrida_id, evento=evento)
         else:
             corrida_seleccionada = corridas.filter(es_actual=True).first() or corridas.first()
 
-        # Si existe una corrida seleccionada, cargamos sus detalles inmutables
         if corrida_seleccionada:
+            origen = "corrida"
             regalo_list = [
                 {
+                    "id": detalle.regalo_id or detalle.id,
                     "numero": detalle.numero_regalo,
                     "nombre": detalle.nombre_regalo,
-                    "ganador_nombre": detalle.ganador_nombre,
+                    "ganador_nombre": (
+                        detalle.ganador_nombre.strip()
+                        if detalle.ganador_nombre and detalle.ganador_nombre.strip()
+                        else (detalle.invitado.nombre_completo if detalle.invitado else "Sin Nombre")
+                    ),
                     "destacado": detalle.destacado,
-                    "fecha_canje": corrida_seleccionada.fecha_ejecucion  # O fecha de asignación
+                    "fecha_canje": corrida_seleccionada.fecha_ejecucion,
                 }
-                for detalle in corrida_seleccionada.detalles.all()
+                for detalle in corrida_seleccionada.detalles.select_related("invitado").all()
             ]
         else:
-            # Respaldo por si aún no hay corridas registradas pero sí regalos directos
-            regalos_query = evento.regalos.filter(canjeado=True).order_by('numero')
+            origen = "regalos"
+            regalos_query = (
+                evento.regalos.filter(canjeado=True)
+                .select_related("invitado")
+                .order_by("-fecha_canje", "numero")
+            )
             regalo_list = [
                 {
+                    "id": r.id,
                     "numero": r.numero,
                     "nombre": r.nombre,
-                    "ganador_nombre": r.ganador_nombre,
+                    "ganador_nombre": (
+                        r.ganador_nombre.strip()
+                        if r.ganador_nombre and r.ganador_nombre.strip()
+                        else (r.invitado.nombre_completo if r.invitado else "Sin Nombre")
+                    ),
                     "destacado": r.destacado,
-                    "fecha_canje": r.fecha_canje
+                    "fecha_canje": r.fecha_canje,
                 }
                 for r in regalos_query
             ]
@@ -1385,13 +1495,14 @@ class RegalosCanjeadosView(TemplateView):
             "evento": evento,
             "corridas": corridas,
             "corrida_activa": corrida_seleccionada,
+            "origen_datos": origen,
             "regalo_list": regalo_list,
         })
         return context
 
 
 class RegalosCanjeadosPDFView(WeasyTemplateResponseMixin, TemplateView):
-    template_name = 'apps/regalos/pdf/reporte_sorteo_masivo.html'
+    template_name = 'apps/regalos/pdf/reporte_canjeados.html'
 
     def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any):
         self.evento = get_object_or_404(Evento, slug=self.kwargs['evento_slug'])
@@ -1400,36 +1511,69 @@ class RegalosCanjeadosPDFView(WeasyTemplateResponseMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        # Permitir seleccionar una corrida específica por URL (ej: ?corrida=2), por defecto la actual
         corrida_id = self.request.GET.get('corrida')
         if corrida_id:
             corrida = get_object_or_404(CorridaSorteo, id=corrida_id, evento=self.evento)
         else:
             corrida = self.evento.corridas_sorteo.filter(es_actual=True).first() or self.evento.corridas_sorteo.first()
 
-        if not corrida:
-            raise Http404("No existen corridas o registros de sorteo generados para este evento.")
-
-        # Obtener los detalles inmutables directamente de la corrida de log
-        detalles_regalos = [
-            {
-                "numero": f"{d.numero_regalo:03d}",
-                "regalo": d.nombre_regalo,
-                "ganador": d.ganador_nombre,
-                "destacado": d.destacado
+        if corrida:
+            detalles_regalos = [
+                {
+                    "numero": f"{d.numero_regalo:03d}",
+                    "regalo": d.nombre_regalo,
+                    "ganador": d.ganador_nombre,
+                    "destacado": d.destacado,
+                    "fecha_canje": (d.regalo.fecha_canje if d.regalo and d.regalo.fecha_canje else corrida.fecha_ejecucion),
+                }
+                for d in corrida.detalles.select_related('regalo').all()
+            ]
+            contexto_reporte = {
+                "evento": self.evento.nombre,
+                "es_corrida": True,
+                "fecha_ejecucion": corrida.fecha_ejecucion,
+                "ejecutor": corrida.ejecutado_por.get_full_name() if corrida.ejecutado_por else "Operador de Evento",
+                "total_asignados": corrida.total_regalos_asignados,
+                "numero_corrida": corrida.numero_corrida,
+                "hash_integridad": corrida.hash_integridad or "N/A",
+                "detalles": detalles_regalos,
             }
-            for d in corrida.detalles.all()
-        ]
+        else:
+            regalos_canjeados = list(
+                Regalo.objects.filter(evento=self.evento, canjeado=True)
+                .select_related('invitado')
+                .order_by('numero')
+            )
+            if not regalos_canjeados:
+                raise Http404("No existen corridas ni regalos canjeados para este evento.")
 
-        contexto_reporte = {
-            "evento": self.evento.nombre,
-            "fecha_ejecucion": corrida.fecha_ejecucion,
-            "ejecutor": corrida.ejecutado_por.get_full_name() if corrida.ejecutado_por else "Operador de Evento",
-            "total_asignados": corrida.total_regalos_asignados,
-            "numero_corrida": corrida.numero_corrida,
-            "hash_integridad": corrida.hash_integridad or "N/A",
-            "detalles": detalles_regalos,
-        }
+            operador = self.request.user.get_full_name() if getattr(self.request.user, "is_authenticated", False) else "Operador de Evento"
+            ultima_fecha = max(
+                (r.fecha_canje for r in regalos_canjeados if r.fecha_canje),
+                default=self.evento.fecha_evento,
+            )
+
+            detalles_regalos = [
+                {
+                    "numero": f"{r.numero:03d}",
+                    "regalo": r.nombre,
+                    "ganador": r.ganador_nombre or (r.invitado.nombre_completo if r.invitado else "Sin Nombre"),
+                    "destacado": r.destacado,
+                    "fecha_canje": r.fecha_canje,
+                }
+                for r in regalos_canjeados
+            ]
+
+            contexto_reporte = {
+                "evento": self.evento.nombre,
+                "es_corrida": False,
+                "fecha_ejecucion": ultima_fecha,
+                "ejecutor": operador or "Operador de Evento",
+                "total_asignados": len(detalles_regalos),
+                "numero_corrida": "Directo (Sin Corrida)",
+                "hash_integridad": "CANJE DIRECTO (REGISTROS)",
+                "detalles": detalles_regalos,
+            }
 
         context.update(contexto_reporte)
         return context
@@ -1476,7 +1620,7 @@ class InvitadoListView(
         ]
 
 
-class InvitadoSeguimientoInvitadosView(SingleTableView):
+class InvitadoSeguimientoInvitadosView(BreadcrumbsMixin, SingleTableView):
     model = Invitado
     table_class = InvitadoSeguimientoTable
     template_name = "apps/regalos/invitados/rh_seguimiento.html"
@@ -1540,6 +1684,15 @@ class InvitadoSeguimientoInvitadosView(SingleTableView):
         })
         return context
 
+    def get_breadcrumbs(self):
+        return [
+            {'title': 'Inicio', 'url': reverse('home')},
+            {'title': 'Eventos', 'url': reverse('regalos:eventos__list')},
+            {'title': self.evento, 'url': reverse('regalos:eventos__detail', args=[self.evento.pk])},
+            {'title': 'Invitados', 'url': reverse('regalos:invitados__list', args=[self.evento.slug])},
+            {'title': 'Seguimiento RH'}
+        ]
+
 
 class InvitadoCreateView(
     PermissionRequiredMixin,
@@ -1579,6 +1732,8 @@ class InvitadoCreateView(
     def get_breadcrumbs(self):
         return [
             {'title': 'Inicio', 'url': reverse('home')},
+            {'title': 'Eventos', 'url': reverse('regalos:eventos__list')},
+            {'title': self.evento, 'url': reverse('regalos:eventos__detail', args=[self.evento.pk])},
             {'title': 'Invitados', 'url': reverse('regalos:invitados__list', args=[self.evento.slug])},
             {'title': 'Crear'},
         ]
@@ -1589,7 +1744,7 @@ def enviar_qr_invitado(request, pk):
 
     if not invitado.telefono:
         messages.error(request, 'El invitado no tiene número de teléfono')
-        return redirect('regalos:invitados_list', invitado.evento.slug)
+        return redirect('regalos:invitados__list', invitado.evento.slug)
 
     enviar_qr_invitado_task.delay(pk)
     messages.info(request, f'Enviando qr al invitado: {invitado}')
@@ -1631,6 +1786,8 @@ class InvitadoUpdateView(
     def get_breadcrumbs(self):
         return [
             {'title': 'Inicio', 'url': reverse('home')},
+            {'title': 'Eventos', 'url': reverse('regalos:eventos__list')},
+            {'title': self.evento, 'url': reverse('regalos:eventos__detail', args=[self.evento.pk])},
             {'title': 'Invitados', 'url': reverse('regalos:invitados__list', args=[self.evento.slug])},
             {'title': 'Editar'},
         ]
@@ -1658,8 +1815,7 @@ class InvitadoDetailView(
         return [
             {'title': 'Inicio', 'url': reverse('home')},
             {'title': 'Eventos', 'url': reverse('regalos:eventos__list')},
-            {'title': self.object.evento.nombre,
-             'url': reverse('regalos:eventos__detail', args=[self.object.evento.pk])},
+            {'title': self.evento, 'url': reverse('regalos:eventos__detail', args=[self.evento.pk])},
             {'title': 'Invitados', 'url': reverse('regalos:invitados__list', args=[self.object.evento.slug])},
             {'title': self.object.nombre_completo},
         ]
@@ -2107,8 +2263,8 @@ class InvitadoPDFView(
     template_name = 'apps/regalos/invitados/pdf.html'
 
     card_width_mm = 90
-    card_height_mm = 50
-    qr_size_mm = 24
+    card_height_mm = 47   # Ajustado de 50 a 47mm para dejar espacio al encabezado de grupo sin desbordar la hoja
+    qr_size_mm = 23
     cols_per_page = 3
     rows_per_page = 3
 
@@ -2116,37 +2272,105 @@ class InvitadoPDFView(
         self.evento = get_object_or_404(Evento, slug=self.kwargs['evento_slug'])
         return super().dispatch(request, *args, **kwargs)
 
+    def _parse_id_list(self, raw_values):
+        ids = []
+        for val in raw_values:
+            if not val:
+                continue
+            for part in str(val).split(','):
+                part = part.strip()
+                if part.isdigit():
+                    ids.append(int(part))
+        return ids
+
     def get_queryset(self):
-        queryset = Invitado.objects.filter(evento=self.evento)
+        queryset = (
+            Invitado.objects
+            .filter(evento=self.evento)
+            .select_related('categoria')
+        )
 
-        pk = self.kwargs.get('pk') or self.request.GET.get('pk')
-        if pk:
-            queryset = queryset.filter(pk=pk)
+        # 1. Filtro por uno o múltiples IDs (?pk=1,2,3 o ?pks=1,2,3 o ?pk=1&pk=2)
+        raw_pks = []
+        if self.kwargs.get('pk'):
+            raw_pks.append(self.kwargs['pk'])
+        raw_pks.extend(self.request.GET.getlist('pk'))
+        raw_pks.extend(self.request.GET.getlist('pks'))
+        pk_list = self._parse_id_list(raw_pks)
+        if pk_list:
+            queryset = queryset.filter(pk__in=pk_list)
 
-        codigo_qr = self.kwargs.get('codigo_qr') or self.request.GET.get('codigo_qr')
-        if codigo_qr:
-            queryset = queryset.filter(codigo_qr=codigo_qr)
+        # 2. Filtro por uno o múltiples códigos QR (?codigo_qr=uuid1,uuid2)
+        raw_qrs = []
+        if self.kwargs.get('codigo_qr'):
+            raw_qrs.append(self.kwargs['codigo_qr'])
+        raw_qrs.extend(self.request.GET.getlist('codigo_qr'))
+        qr_list = [q.strip() for item in raw_qrs for q in str(item).split(',') if q.strip()]
+        if qr_list:
+            queryset = queryset.filter(codigo_qr__in=qr_list)
 
-        return queryset
+        # 3. Filtro por grupo(s) (?grupo=VENTAS o ?grupos=BBH,OBRA)
+        raw_grupos = self.request.GET.getlist('grupo') + self.request.GET.getlist('grupos')
+        grupos_list = [g.strip() for item in raw_grupos for g in str(item).split(',') if g.strip()]
+        if grupos_list:
+            q_grupos = Q()
+            for g in grupos_list:
+                if g.lower() == 'sin_grupo':
+                    q_grupos |= Q(grupo__isnull=True) | Q(grupo__exact='')
+                else:
+                    q_grupos |= Q(grupo__iexact=g)
+            queryset = queryset.filter(q_grupos)
 
-    def _build_grid_pages(self, items):
+        # 4. Búsqueda opcional por texto (?q=garcia)
+        q_text = (self.request.GET.get('q') or '').strip()
+        if q_text:
+            queryset = queryset.filter(
+                Q(primer_nombre__icontains=q_text)
+                | Q(segundo_nombre__icontains=q_text)
+                | Q(primer_apellido__icontains=q_text)
+                | Q(segundo_apellido__icontains=q_text)
+            )
+
+        # Ordenar agrupando por 'grupo' (los nulos/vacíos al final) y luego alfabéticamente
+        return queryset.order_by(
+            F('grupo').asc(nulls_last=True),
+            'primer_nombre',
+            'segundo_nombre',
+            'primer_apellido',
+            'segundo_apellido',
+        )
+
+    def _build_grouped_grid_pages(self, items):
+        """
+        Construye páginas independientes por cada grupo.
+        Cada elemento de `pages` representa una hoja física con:
+        - grupo: nombre del grupo
+        - page_num: página actual dentro de ese grupo
+        - total_pages: total de páginas de ese grupo
+        - rows: matriz de filas x columnas de tarjetas
+        """
         per_page = self.cols_per_page * self.rows_per_page
         pages = []
 
-        for page_start in range(0, len(items), per_page):
-            page_items = items[page_start:page_start + per_page]
-            rows = []
-            for row_start in range(0, len(page_items), self.cols_per_page):
-                rows.append(page_items[row_start:row_start + self.cols_per_page])
-            pages.append(rows)
+        for grupo_nombre, group_iter in groupby(items, key=lambda x: x['grupo']):
+            group_items = list(group_iter)
+            total_group_pages = (len(group_items) + per_page - 1) // per_page
+
+            for page_idx, page_start in enumerate(range(0, len(group_items), per_page), start=1):
+                page_items = group_items[page_start:page_start + per_page]
+                rows = [
+                    page_items[row_start:row_start + self.cols_per_page]
+                    for row_start in range(0, len(page_items), self.cols_per_page)
+                ]
+                pages.append({
+                    'grupo': grupo_nombre,
+                    'page_num': page_idx,
+                    'total_pages': total_group_pages,
+                    'total_invitados': len(group_items),
+                    'rows': rows,
+                })
 
         return pages
-
-    def _get_invitado_color(self, invitado):
-        categoria = getattr(invitado, 'categoria', None)
-        if categoria and getattr(categoria, 'color', None):
-            return categoria.color
-        return '#0284c7'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -2156,8 +2380,8 @@ class InvitadoPDFView(
         for invitado in invitados:
             categoria = getattr(invitado, 'categoria', None)
             categoria_nombre = (
-                    getattr(categoria, 'nombre', None)
-                    or (str(categoria) if categoria else '')
+                getattr(categoria, 'nombre', None)
+                or (str(categoria) if categoria else '')
             )
             categoria_descripcion = (
                 (getattr(categoria, 'descripcion', None) or '').strip()
@@ -2165,9 +2389,11 @@ class InvitadoPDFView(
             )
             raw_color = getattr(categoria, 'color', None) if categoria else None
             paleta = generar_paleta_categoria(raw_color, default_hex='#0284c7')
+            grupo_limpio = (invitado.grupo or '').strip() or 'SIN GRUPO'
 
             items.append({
                 'invitado': invitado,
+                'grupo': grupo_limpio,
                 'categoria_nombre': categoria_nombre,
                 'categoria_descripcion': categoria_descripcion,
                 'color': paleta['bg'],
@@ -2179,7 +2405,7 @@ class InvitadoPDFView(
 
         context['evento'] = self.evento
         context['items'] = items
-        context['grid_pages'] = self._build_grid_pages(items)
+        context['grid_pages'] = self._build_grouped_grid_pages(items)
         context['es_individual'] = len(items) == 1
         context['card_width_mm'] = self.card_width_mm
         context['card_height_mm'] = self.card_height_mm
@@ -2188,8 +2414,11 @@ class InvitadoPDFView(
 
     def get_pdf_filename(self):
         pk = self.kwargs.get('pk') or self.request.GET.get('pk')
-        if pk:
+        grupo = self.request.GET.get('grupo')
+        if pk and ',' not in str(pk):
             return f'credencial_invitado_{pk}.pdf'
+        if grupo:
+            return f'credenciales_{self.evento.slug}_{grupo}.pdf'
         return f'credenciales_invitados_{self.evento.slug}.pdf'
 
 

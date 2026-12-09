@@ -6,7 +6,7 @@
     <style>
         @page {
             size: letter landscape;
-            margin: 7.5mm 4.7mm;
+            margin: 6.5mm 4.7mm;
         }
 
         * {
@@ -21,19 +21,49 @@
             color: #0f172a;
         }
 
-        .sheet-table {
-            border-collapse: collapse;
-            table-layout: fixed;
+        .sheet-page {
             page-break-after: always;
         }
 
-        .sheet-table:last-child {
+        .sheet-page:last-child {
             page-break-after: avoid;
+        }
+
+        .group-banner {
+            width: 270mm;
+            height: 7.5mm;
+            margin-bottom: 1.5mm;
+            padding: 0 2mm;
+            border-bottom: 1pt solid #0f172a;
+            display: table;
+        }
+
+        .group-banner-left {
+            display: table-cell;
+            vertical-align: middle;
+            font-size: 9pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #0f172a;
+            letter-spacing: 0.4px;
+        }
+
+        .group-banner-right {
+            display: table-cell;
+            vertical-align: middle;
+            text-align: right;
+            font-size: 7.5pt;
+            color: #475569;
+        }
+
+        .sheet-table {
+            border-collapse: collapse;
+            table-layout: fixed;
         }
 
         td.ticket-slot {
             width: {{ card_width_mm|default:90 }}mm;
-            height: {{ card_height_mm|default:50 }}mm;
+            height: {{ card_height_mm|default:47 }}mm;
             padding: 0;
             vertical-align: top;
         }
@@ -48,7 +78,7 @@
 
         .left-col {
             width: 59mm;
-            height: {{ card_height_mm|default:50 }}mm;
+            height: {{ card_height_mm|default:47 }}mm;
             vertical-align: top;
             padding: 0;
         }
@@ -63,8 +93,8 @@
         .header-cell {
             background-color: #0f172a;
             color: #ffffff;
-            padding: 1.8mm 2.5mm;
-            height: 12mm;
+            padding: 1.5mm 2.5mm;
+            height: 10.5mm;
             vertical-align: middle;
         }
 
@@ -79,11 +109,9 @@
         }
 
         .guest-cell {
-            padding: 2mm 2.5mm;
-            background-color: {{ item.color|default:"#0284c7" }};
-            color: #ffffff;
+            padding: 1.8mm 2.5mm;
             border-bottom: 0.5pt solid #cbd5e1;
-            height: 22mm;
+            height: 20mm;
             vertical-align: middle;
         }
 
@@ -91,33 +119,31 @@
             font-size: 5.5pt;
             text-transform: uppercase;
             letter-spacing: 0.4px;
-            color: #e0f2fe;
             font-weight: bold;
-            margin-bottom: 1mm;
+            margin-bottom: 0.8mm;
             white-space: nowrap;
             overflow: hidden;
         }
 
         .guest-name {
-            font-size: 9pt;
+            font-size: 8.8pt;
             font-weight: bold;
-            color: #ffffff;
             line-height: 1.15;
-            max-height: 10mm;
+            max-height: 9.5mm;
             overflow: hidden;
         }
 
         .guest-desc {
             font-size: 5.5pt;
             line-height: 1.15;
-            margin-top: 0.8mm;
-            max-height: 4.5mm;
+            margin-top: 0.6mm;
+            max-height: 4.2mm;
             overflow: hidden;
             opacity: 0.92;
         }
 
         .footer-cell {
-            padding: 1.5mm 2.5mm;
+            padding: 1.2mm 2.5mm;
             background-color: #ffffff;
             vertical-align: bottom;
         }
@@ -134,7 +160,7 @@
             font-size: 5.5pt;
             color: #64748b;
             float: right;
-            padding-top: 2mm;
+            padding-top: 1.8mm;
             max-width: 24mm;
             white-space: nowrap;
             overflow: hidden;
@@ -143,7 +169,7 @@
 
         .qr-col {
             width: 31mm;
-            height: {{ card_height_mm|default:50 }}mm;
+            height: {{ card_height_mm|default:47 }}mm;
             border-left: 0.75pt dashed #94a3b8;
             text-align: center;
             vertical-align: middle;
@@ -151,71 +177,82 @@
         }
 
         .qr-image {
-            width: {{ qr_size_mm|default:24 }}mm;
-            height: {{ qr_size_mm|default:24 }}mm;
+            width: {{ qr_size_mm|default:23 }}mm;
+            height: {{ qr_size_mm|default:23 }}mm;
             display: inline-block;
         }
     </style>
 </head>
 <body>
 
-{% for page_rows in grid_pages %}
-    <table class="sheet-table">
-        {% for row in page_rows %}
-            <tr>
-                {% for item in row %}
-                    <td class="ticket-slot">
-                        <table class="ticket-box"
-                               style="border: 0.75pt solid {{ item.border_color|default:'#0f172a' }};">
-                            <tr>
-                                <td class="left-col">
-                                    <table class="inner-table">
-                                        <tr>
-                                            <td class="header-cell">
-                                                <div class="event-name">{{ evento.nombre }}</div>
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td class="guest-cell"
-                                                style="background-color: {{ item.color|default:'#e0f2fe' }}; color: {{ item.text_color|default:'#0f172a' }};">
-                                                {% if item.categoria_nombre %}
-                                                    <div class="guest-tag"
-                                                         style="color: {{ item.subtext_color|default:'#334155' }};">
-                                                        {{ item.categoria_nombre }}
+{% for page in grid_pages %}
+    <div class="sheet-page">
+        <div class="group-banner">
+            <div class="group-banner-left">
+                GRUPO: {{ page.grupo }}
+            </div>
+            <div class="group-banner-right">
+                {{ page.total_invitados }} invitado{{ page.total_invitados|pluralize }} &bull; Hoja {{ page.page_num }} de {{ page.total_pages }}
+            </div>
+        </div>
+
+        <table class="sheet-table">
+            {% for row in page.rows %}
+                <tr>
+                    {% for item in row %}
+                        <td class="ticket-slot">
+                            <table class="ticket-box"
+                                   style="border: 0.75pt solid {{ item.border_color|default:'#0f172a' }};">
+                                <tr>
+                                    <td class="left-col">
+                                        <table class="inner-table">
+                                            <tr>
+                                                <td class="header-cell">
+                                                    <div class="event-name">{{ evento.nombre }}</div>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td class="guest-cell"
+                                                    style="background-color: {{ item.color|default:'#e0f2fe' }}; color: {{ item.text_color|default:'#0f172a' }};">
+                                                    {% if item.categoria_nombre %}
+                                                        <div class="guest-tag"
+                                                             style="color: {{ item.subtext_color|default:'#334155' }};">
+                                                            {{ item.categoria_nombre }}
+                                                        </div>
+                                                    {% endif %}
+                                                    <div class="guest-name"
+                                                         style="color: {{ item.text_color|default:'#0f172a' }};">
+                                                        {{ item.invitado.nombre_completo }}
                                                     </div>
-                                                {% endif %}
-                                                <div class="guest-name"
-                                                     style="color: {{ item.text_color|default:'#0f172a' }};">
-                                                    {{ item.invitado.nombre_completo }}
-                                                </div>
-                                                {% if item.categoria_descripcion %}
-                                                    <div class="guest-desc"
-                                                         style="color: {{ item.subtext_color|default:'#334155' }};">
-                                                        {{ item.categoria_descripcion }}
+                                                    {% if item.categoria_descripcion %}
+                                                        <div class="guest-desc"
+                                                             style="color: {{ item.subtext_color|default:'#334155' }};">
+                                                            {{ item.categoria_descripcion }}
+                                                        </div>
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td class="footer-cell">
+                                                    <div class="instructions">Presentar para canje.<br>Conservar QR legible.
                                                     </div>
-                                                {% endif %}
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td class="footer-cell">
-                                                <div class="instructions">Presentar para canje.<br>Conservar QR legible.
-                                                </div>
-                                                <div class="guest-code">{{ item.invitado.codigo_qr }}</div>
-                                            </td>
-                                        </tr>
-                                    </table>
-                                </td>
-                                <td class="qr-col">
-                                    <img src="data:image/png;base64,{{ item.qr_code_base64 }}" class="qr-image"
-                                         alt="QR Invitado">
-                                </td>
-                            </tr>
-                        </table>
-                    </td>
-                {% endfor %}
-            </tr>
-        {% endfor %}
-    </table>
+                                                    <div class="guest-code">{{ item.invitado.codigo_qr }}</div>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                    <td class="qr-col">
+                                        <img src="data:image/png;base64,{{ item.qr_code_base64 }}" class="qr-image"
+                                             alt="QR Invitado">
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    {% endfor %}
+                </tr>
+            {% endfor %}
+        </table>
+    </div>
 {% endfor %}
 
 </body>

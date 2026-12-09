@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Reporte de Asignaciones — {{ evento }}</title>
+    <style>
+        @page {
+            size: letter;
+            margin: 2cm 1.6cm 2.2cm 1.6cm;
+
+            @bottom-left {
+                content: "Corporativo UNE — Bitácora de Auditoría";
+                font-size: 8.5pt;
+                color: #71717a;
+                font-family: Helvetica, Arial, sans-serif;
+            }
+
+            @bottom-right {
+                content: "Página " counter(page) " de " counter(pages);
+                font-size: 8.5pt;
+                color: #71717a;
+                font-family: Helvetica, Arial, sans-serif;
+            }
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            color: #18181b;
+            line-height: 1.45;
+            font-size: 10pt;
+            margin: 0;
+            padding: 0;
+        }
+
+        .header {
+            border-bottom: 2px solid #f59e0b;
+            padding-bottom: 14px;
+            margin-bottom: 20px;
+        }
+
+        .eyebrow {
+            font-size: 8pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #b45309;
+            margin-bottom: 4px;
+        }
+
+        .title {
+            font-size: 18pt;
+            font-weight: bold;
+            color: #18181b;
+            text-transform: uppercase;
+            margin: 0;
+            line-height: 1.15;
+        }
+
+        .subtitle {
+            font-size: 9.5pt;
+            color: #52525b;
+            margin-top: 5px;
+        }
+
+        .meta-table {
+            width: 100%;
+            background-color: #f4f4f5;
+            border: 1px solid #e4e4e7;
+            border-radius: 6px;
+            padding: 10px 12px;
+            margin-bottom: 20px;
+            font-size: 9pt;
+            border-collapse: separate;
+            border-spacing: 0 4px;
+        }
+
+        .meta-table td {
+            padding: 3px 8px;
+            vertical-align: top;
+        }
+
+        .meta-label {
+            color: #52525b;
+            font-weight: bold;
+        }
+
+        .hash-code {
+            font-family: "DejaVu Sans Mono", Consolas, monospace;
+            font-size: 8pt;
+            color: #3f3f46;
+            word-break: break-all;
+        }
+
+        .section-title {
+            font-size: 10.5pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #27272a;
+            border-bottom: 1px solid #d4d4d8;
+            padding-bottom: 6px;
+            margin: 18px 0 10px 0;
+        }
+
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6px;
+        }
+
+        table.data-table thead {
+            display: table-header-group;
+        }
+
+        table.data-table tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        table.data-table th {
+            background-color: #18181b;
+            color: #ffffff;
+            text-align: left;
+            padding: 8px 10px;
+            font-size: 8.5pt;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        table.data-table th.col-folio,
+        table.data-table td.col-folio {
+            width: 12%;
+            text-align: center;
+            font-family: "DejaVu Sans Mono", Consolas, monospace;
+        }
+
+        table.data-table th.col-premio,
+        table.data-table td.col-premio {
+            width: 34%;
+        }
+
+        table.data-table th.col-ganador,
+        table.data-table td.col-ganador {
+            width: 34%;
+        }
+
+        table.data-table th.col-fecha,
+        table.data-table td.col-fecha {
+            width: 20%;
+            text-align: right;
+            font-family: "DejaVu Sans Mono", Consolas, monospace;
+            font-size: 8.5pt;
+            color: #52525b;
+        }
+
+        table.data-table th.col-fecha {
+            color: #ffffff;
+        }
+
+        table.data-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #e4e4e7;
+            font-size: 9.5pt;
+            vertical-align: middle;
+        }
+
+        table.data-table tbody tr:nth-child(even) {
+            background-color: #fafafa;
+        }
+
+        table.data-table tbody tr.row-destacado {
+            background-color: #fffbeb;
+        }
+
+        .badge {
+            display: inline-block;
+            background-color: #fef3c7;
+            color: #b45309;
+            border: 1px solid #fcd34d;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 7.5pt;
+            font-weight: bold;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        .winner-name {
+            color: #92400e;
+            font-weight: 600;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 24px 12px;
+            color: #71717a;
+            font-style: italic;
+        }
+
+        .footer-summary {
+            margin-top: 22px;
+            padding-top: 12px;
+            border-top: 1px solid #e4e4e7;
+            font-size: 8.5pt;
+            color: #52525b;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+    </style>
+</head>
+<body>
+<div class="header">
+    <div class="eyebrow">
+        {% if es_corrida|default:True %}
+            Sorteo Masivo · Corrida #{{ numero_corrida }}
+        {% else %}
+            Registro de Canjes · {{ numero_corrida|default:"Directo" }}
+        {% endif %}
+    </div>
+    <h1 class="title">
+        {% if es_corrida|default:True %}
+            Reporte Oficial de Sorteo Masivo
+        {% else %}
+            Reporte Oficial de Regalos Canjeados
+        {% endif %}
+    </h1>
+    <div class="subtitle">
+        Corporativo UNE — Bitácora de Auditoría
+        {% if es_corrida|default:True %}(Corrida #{{ numero_corrida }}){% endif %}
+    </div>
+</div>
+
+<table class="meta-table">
+    <tr>
+        <td style="width: 52%;">
+            <span class="meta-label">Evento:</span> {{ evento }}
+        </td>
+        <td style="width: 48%;">
+            <span class="meta-label">Fecha de Registro:</span>
+            {% if fecha_ejecucion %}
+                {{ fecha_ejecucion|date:"d/m/Y H:i:s" }}
+            {% else %}
+                —
+            {% endif %}
+        </td>
+    </tr>
+    <tr>
+        <td>
+            <span class="meta-label">Operador / Responsable:</span> {{ ejecutor|default:"Operador de Evento" }}
+        </td>
+        <td>
+            <span class="meta-label">Total Premios Asignados:</span>
+            <strong>{{ total_asignados|default:detalles|length }}</strong>
+        </td>
+    </tr>
+    <tr>
+        <td colspan="2">
+            <span class="meta-label">Origen / Integridad:</span>
+            <span class="hash-code">{{ hash_integridad|default:"N/A" }}</span>
+        </td>
+    </tr>
+</table>
+
+<div class="section-title">
+    {% if es_corrida|default:True %}
+        Desglose Oficial de Asignaciones (Corrida #{{ numero_corrida }})
+    {% else %}
+        Desglose Oficial de Regalos Canjeados
+    {% endif %}
+</div>
+
+<table class="data-table">
+    <thead>
+    <tr>
+        <th class="col-folio">Folio</th>
+        <th class="col-premio">Premio Asignado</th>
+        <th class="col-ganador">Colaborador Ganador</th>
+        <th class="col-fecha">Fecha</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for d in detalles %}
+        <tr class="{% if d.destacado %}row-destacado{% endif %}">
+            <td class="col-folio"><strong>#{{ d.numero }}</strong></td>
+            <td class="col-premio">
+                {{ d.regalo }}{% if d.destacado %}<span class="badge">DESTACADO</span>{% endif %}
+            </td>
+            <td class="col-ganador">
+                <span class="winner-name">{{ d.ganador|default:"Sin Nombre" }}</span>
+            </td>
+            <td class="col-fecha">
+                {% if d.fecha_canje %}
+                    {{ d.fecha_canje|date:"d/m/Y H:i" }}
+                {% else %}
+                    —
+                {% endif %}
+            </td>
+        </tr>
+    {% empty %}
+        <tr>
+            <td colspan="4" class="empty-state">
+                No hay registros de asignaciones disponibles para este reporte.
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<div class="footer-summary">
+    Documento generado para control interno y auditoría del evento <strong>{{ evento }}</strong>.
+</div>
+</body>
+</html>

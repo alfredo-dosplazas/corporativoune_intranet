@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acceso QR — {{ evento.nombre|default:evento }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --qr-size: clamp(180px, min(34vh, 25vw), 480px);
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+    }
+
+    .qr-frame {
+      width: calc(var(--qr-size) + clamp(20px, 1.8vw, 44px));
+      height: calc(var(--qr-size) + clamp(20px, 1.8vw, 44px));
+      padding: clamp(10px, 0.9vw, 22px);
+    }
+
+    .qr-box {
+      width: var(--qr-size);
+      height: var(--qr-size);
+    }
+
+    #qr-wifi img, #qr-wifi canvas,
+    #qr-url img, #qr-url canvas {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain;
+      display: block;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-white h-screen w-screen overflow-hidden flex flex-col justify-between select-none"
+      style="padding: clamp(14px, 2vh, 44px) clamp(20px, 3vw, 72px);">
+
+  <!-- Encabezado -->
+  <header class="flex items-center justify-between gap-4 border-b border-slate-800 shrink-0"
+          style="padding-bottom: clamp(10px, 1.4vh, 24px);">
+    <div class="min-w-0">
+      <span class="inline-block font-semibold tracking-wider uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-full"
+            style="font-size: clamp(10px, 0.85vw, 18px); padding: clamp(2px, 0.35vh, 6px) clamp(10px, 0.9vw, 18px); margin-bottom: clamp(2px, 0.4vh, 8px);">
+        {{ evento.nombre|default:evento }}
+      </span>
+      <h1 class="font-extrabold tracking-tight text-white truncate"
+          style="font-size: clamp(20px, 2.5vw, 56px); line-height: 1.1;">
+        Conéctate y abre el escáner
+      </h1>
+    </div>
+
+    <button
+      onclick="toggleConfig()"
+      class="shrink-0 font-medium text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700/80 rounded-xl transition cursor-pointer"
+      style="font-size: clamp(12px, 1vw, 20px); padding: clamp(6px, 0.8vh, 14px) clamp(12px, 1.2vw, 24px);"
+      title="Configurar red y URL"
+    >
+      ⚙️ Configurar
+    </button>
+  </header>
+
+  <!-- Contenedor Principal (2 Columnas) -->
+  <main class="grid grid-cols-1 md:grid-cols-2 w-full max-w-[2400px] mx-auto flex-1 min-h-0 items-stretch"
+        style="gap: clamp(16px, 2.4vw, 56px); padding-top: clamp(12px, 2vh, 36px); padding-bottom: clamp(12px, 2vh, 36px);">
+
+    <!-- PASO 1: Hotspot Wi-Fi -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-3xl flex flex-col items-center justify-between text-center shadow-2xl min-h-0"
+             style="padding: clamp(14px, 2.2vh, 44px) clamp(18px, 2.4vw, 48px); border-radius: clamp(18px, 1.8vw, 36px);">
+      <div class="flex flex-col items-center min-h-0">
+        <div class="rounded-2xl bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center font-black shrink-0"
+             style="width: clamp(32px, 2.8vw, 60px); height: clamp(32px, 2.8vw, 60px); font-size: clamp(15px, 1.4vw, 28px); margin-bottom: clamp(6px, 1vh, 16px);">
+          1
+        </div>
+        <h2 class="font-bold text-white"
+            style="font-size: clamp(18px, 1.9vw, 40px); line-height: 1.15; margin-bottom: clamp(4px, 0.6vh, 10px);">
+          Conéctate al Hotspot
+        </h2>
+        <p class="text-slate-400 max-w-xl"
+           style="font-size: clamp(12px, 1.05vw, 22px); line-height: 1.35;">
+          Escanea este QR con la cámara de tu teléfono para conectarte a la red del evento.
+        </p>
+      </div>
+
+      <div class="qr-frame bg-white rounded-2xl shadow-lg flex items-center justify-center shrink-0"
+           style="border-radius: clamp(14px, 1.2vw, 26px); margin: clamp(8px, 1.2vh, 22px) 0;">
+        <div id="qr-wifi" class="qr-box"></div>
+      </div>
+
+      <div class="w-full bg-slate-950/85 border border-slate-800 rounded-2xl text-left shrink-0"
+           style="padding: clamp(10px, 1.3vh, 24px) clamp(14px, 1.5vw, 28px); border-radius: clamp(12px, 1vw, 20px);">
+        <div class="flex items-center justify-between gap-3"
+             style="font-size: clamp(12px, 1.1vw, 24px); margin-bottom: clamp(4px, 0.5vh, 10px);">
+          <span class="text-slate-400 shrink-0">Red (SSID):</span>
+          <span id="display-ssid" class="font-mono font-bold text-sky-400 truncate"></span>
+        </div>
+        <div class="flex items-center justify-between gap-3"
+             style="font-size: clamp(12px, 1.1vw, 24px);">
+          <span class="text-slate-400 shrink-0">Contraseña:</span>
+          <span id="display-pass" class="font-mono font-bold text-emerald-400 truncate"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- PASO 2: Liga al Escáner QR -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-3xl flex flex-col items-center justify-between text-center shadow-2xl min-h-0"
+             style="padding: clamp(14px, 2.2vh, 44px) clamp(18px, 2.4vw, 48px); border-radius: clamp(18px, 1.8vw, 36px);">
+      <div class="flex flex-col items-center min-h-0">
+        <div class="rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center font-black shrink-0"
+             style="width: clamp(32px, 2.8vw, 60px); height: clamp(32px, 2.8vw, 60px); font-size: clamp(15px, 1.4vw, 28px); margin-bottom: clamp(6px, 1vh, 16px);">
+          2
+        </div>
+        <h2 class="font-bold text-white"
+            style="font-size: clamp(18px, 1.9vw, 40px); line-height: 1.15; margin-bottom: clamp(4px, 0.6vh, 10px);">
+          Abre el Escáner QR
+        </h2>
+        <p class="text-slate-400 max-w-xl"
+           style="font-size: clamp(12px, 1.05vw, 22px); line-height: 1.35;">
+          Ya conectado a la red, escanea este código para ir directo al escáner de regalos.
+        </p>
+      </div>
+
+      <div class="qr-frame bg-white rounded-2xl shadow-lg flex items-center justify-center shrink-0"
+           style="border-radius: clamp(14px, 1.2vw, 26px); margin: clamp(8px, 1.2vh, 22px) 0;">
+        <div id="qr-url" class="qr-box"></div>
+      </div>
+
+      <div class="w-full bg-slate-950/85 border border-slate-800 rounded-2xl text-center shrink-0"
+           style="padding: clamp(10px, 1.3vh, 24px) clamp(14px, 1.5vw, 28px); border-radius: clamp(12px, 1vw, 20px);">
+        <span class="block uppercase tracking-wider text-slate-500"
+              style="font-size: clamp(10px, 0.8vw, 16px); margin-bottom: clamp(2px, 0.35vh, 6px);">
+          URL directa del escáner:
+        </span>
+        <span id="display-url" class="font-mono font-bold text-amber-400 break-all block"
+              style="font-size: clamp(12px, 1.1vw, 24px);"></span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Pie de página -->
+  <footer class="text-center text-slate-500 border-t border-slate-800/80 shrink-0 truncate"
+          style="font-size: clamp(11px, 0.95vw, 20px); padding-top: clamp(8px, 1.1vh, 18px);">
+    {% if evento.sede %}Sede: {{ evento.sede }} · {% endif %}Soporte en sitio: Sistemas / RH
+  </footer>
+
+  <!-- Modal de Configuración Rápida -->
+  <div id="config-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-lg font-bold text-white">Configurar Hotspot y URL</h3>
+        <button onclick="toggleConfig()" class="text-slate-400 hover:text-white text-xl cursor-pointer">&times;</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Nombre de la Red (SSID)</label>
+          <input id="input-ssid" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Contraseña del Hotspot</label>
+          <input id="input-pass" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Seguridad</label>
+          <select id="input-enc" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+            <option value="WPA">WPA / WPA2 / WPA3</option>
+            <option value="WEP">WEP</option>
+            <option value="nopass">Sin contraseña (Abierta)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Liga (URL) al Escáner QR</label>
+          <input id="input-url" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono text-sm" />
+        </div>
+      </div>
+
+      <div class="flex justify-between items-center pt-3 border-t border-slate-800">
+        <button onclick="resetToServerDefaults()" class="text-xs text-slate-400 hover:text-amber-400 cursor-pointer">
+          Restaurar valores del evento
+        </button>
+        <div class="flex gap-2">
+          <button onclick="toggleConfig()" class="px-4 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button>
+          <button onclick="saveAndRender()" class="px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg cursor-pointer">
+            Actualizar QRs
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "evento_qr_config_{{ evento.slug|escapejs }}";
+
+    const serverConfig = {
+      ssid: "{{ wifi_ssid|escapejs }}",
+      pass: "{{ wifi_password|escapejs }}",
+      enc: "{{ wifi_security|default:'WPA'|escapejs }}",
+      url: "{{ scanner_url|escapejs }}"
+    };
+
+    function getConfig() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? { ...serverConfig, ...JSON.parse(saved) } : serverConfig;
+    }
+
+    function escapeWifiString(str) {
+      return str.replace(/([\\;,:"])/g, "\\$1");
+    }
+
+    function getTargetQrPx() {
+      const vhPx = window.innerHeight * 0.34;
+      const vwPx = window.innerWidth * 0.25;
+      return Math.round(Math.max(180, Math.min(vhPx, vwPx, 480)));
+    }
+
+    function renderQRs() {
+      const cfg = getConfig();
+      const isOpen = cfg.enc === "nopass" || !cfg.pass;
+      const qrPx = getTargetQrPx();
+
+      document.getElementById("display-ssid").textContent = cfg.ssid || "(No definida)";
+      document.getElementById("display-pass").textContent = isOpen ? "(Sin contraseña)" : cfg.pass;
+      document.getElementById("display-url").textContent = cfg.url;
+
+      const ssidEscaped = escapeWifiString(cfg.ssid || "");
+      const passEscaped = escapeWifiString(cfg.pass || "");
+      const wifiPayload = isOpen
+        ? `WIFI:T:nopass;S:${ssidEscaped};;`
+        : `WIFI:T:${cfg.enc};S:${ssidEscaped};P:${passEscaped};;`;
+
+      const wifiContainer = document.getElementById("qr-wifi");
+      const urlContainer = document.getElementById("qr-url");
+      wifiContainer.innerHTML = "";
+      urlContainer.innerHTML = "";
+
+      new QRCode(wifiContainer, {
+        text: wifiPayload,
+        width: qrPx,
+        height: qrPx,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+
+      new QRCode(urlContainer, {
+        text: cfg.url,
+        width: qrPx,
+        height: qrPx,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }
+
+    function toggleConfig() {
+      const modal = document.getElementById("config-modal");
+      const isHidden = modal.classList.contains("hidden");
+      if (isHidden) {
+        const cfg = getConfig();
+        document.getElementById("input-ssid").value = cfg.ssid;
+        document.getElementById("input-pass").value = cfg.pass;
+        document.getElementById("input-enc").value = cfg.enc;
+        document.getElementById("input-url").value = cfg.url;
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      } else {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    }
+
+    function saveAndRender() {
+      const newCfg = {
+        ssid: document.getElementById("input-ssid").value.trim(),
+        pass: document.getElementById("input-pass").value,
+        enc: document.getElementById("input-enc").value,
+        url: document.getElementById("input-url").value.trim()
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(newCfg));
+      renderQRs();
+      toggleConfig();
+    }
+
+    function resetToServerDefaults() {
+      localStorage.removeItem(STORAGE_KEY);
+      renderQRs();
+      toggleConfig();
+    }
+
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(renderQRs, 150);
+    });
+
+    window.addEventListener("DOMContentLoaded", renderQRs);
+  </script>
+</body>
+</html>

@@ -1,10 +1,16 @@
 import contextlib
 import logging
+import sys
+
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
-import win32wnet
-import win32netcon
-import pywintypes
+
+if sys.platform == "win32":
+    import win32netcon
+    import pywintypes
+else:
+    win32netcon = None
+    pywintypes = None
 
 logger = logging.getLogger(__name__)
 

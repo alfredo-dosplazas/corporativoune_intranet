@@ -1,3 +1,4 @@
+{% load qrs %}
 {% comment %}
   Acepta 'prefix' de forma opcional (por defecto "table")
 {% endcomment %}
@@ -12,6 +13,16 @@
                 <span class="icon-[tabler--qrcode] text-xs text-primary shrink-0"></span>
                 <span>Ver Código QR</span>
             </button>
+        </li>
+    {% endif %}
+
+    {% if perms.regalos.view_regalo %}
+        <li>
+            <a href="{% url 'regalos:detail' record.pk %}"
+               class="flex items-center gap-1.5 py-1 text-xs">
+                <span class="icon-[tabler--eye] text-xs text-base-content/60 shrink-0"></span>
+                <span>Detalle</span>
+            </a>
         </li>
     {% endif %}
 
@@ -59,18 +70,14 @@
 
                 <!-- CONTENEDOR DEL QR -->
                 <div class="bg-white p-3 rounded-xl border border-base-200 inline-block shadow-inner my-2 max-w-full">
-                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data={{ record.codigo_qr }}"
-                         alt="QR Regalo"
+                    <img src="{{ record.codigo_qr|qr_data_uri }}"
+                         alt="QR Regalo #{{ record.numero }}"
                          class="w-44 h-44 max-w-full object-contain mx-auto"/>
                 </div>
 
                 <!-- Ajuste: break-all para asegurar que el código QR/UUID no desborde horizontalmente -->
                 <p class="text-[10px] font-mono text-base-content/60 mt-1 select-all break-all px-2">
                     {{ record.codigo_qr }}
-                </p>
-
-                <p class="text-[10px] font-mono text-base-content/60 mt-1 select-all break-all px-2">
-                    <a class="link link-primary" href="{{ record.get_canjeo_url }}">{{ record.get_canjeo_url }}</a>
                 </p>
 
                 <div class="mt-4 pt-3 border-t border-base-200 flex justify-center gap-2">

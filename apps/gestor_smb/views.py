@@ -4,7 +4,14 @@ import mimetypes
 import datetime
 import urllib.request
 import jwt
-import win32net
+import sys
+
+if sys.platform == "win32":
+    import win32net
+else:
+    win32net = None
+    win32netcon = None
+
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin

@@ -23,16 +23,27 @@
 
     <script>
         const pantallaId = "{{ pantalla.id }}";
+        const CACHE_NAME = `infopantalla-cache-v1-${pantallaId}`;
 
         let playlist = JSON.parse(document.getElementById('playlist-data').textContent);
         let indiceActual = 0;
         let timerActual = null;
+        let safetyTimeout = null;
+        let stallInterval = null;
         let reproduciendo = false;
-        let safetyTimeout = null; // Temporizador de respaldo anti-congelamiento
+        let blobUrlActual = null;
+        let sincronizandoCache = false;
 
         const imgElement = document.getElementById('slide-imagen');
         const videoElement = document.getElementById('slide-video');
         const emptyElement = document.getElementById('sin-contenido');
+
+        function liberarBlobActual() {
+            if (blobUrlActual) {
+                URL.revokeObjectURL(blobUrlActual);
+                blobUrlActual = null;
+            }
+        }
 
         function limpiarTimersYMedios() {
             if (timerActual) {
@@ -43,16 +54,94 @@
                 clearTimeout(safetyTimeout);
                 safetyTimeout = null;
             }
-            // Limpiamos eventos previos para evitar ejecuciones duplicadas
+            if (stallInterval) {
+                clearInterval(stallInterval);
+                stallInterval = null;
+            }
+
             videoElement.onended = null;
             videoElement.onerror = null;
+            videoElement.onwaiting = null;
+            videoElement.onstalled = null;
             imgElement.onerror = null;
 
             videoElement.pause();
             videoElement.currentTime = 0;
+            liberarBlobActual();
         }
 
-        function reproducirSiguiente() {
+        async function obtenerUrlDesdeCacheORed(item, timeoutRedMs = 8000) {
+            if (!('caches' in window)) {
+                return item.url;
+            }
+
+            const cache = await caches.open(CACHE_NAME);
+            const cachedResponse = await cache.match(item.url);
+
+            if (cachedResponse && cachedResponse.ok) {
+                const blob = await cachedResponse.blob();
+                return URL.createObjectURL(blob);
+            }
+
+            // Si no está en caché, intentamos traerlo de red con límite de espera
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), timeoutRedMs);
+
+            try {
+                const networkResponse = await fetch(item.url, {signal: controller.signal});
+                clearTimeout(timeoutId);
+
+                if (networkResponse && networkResponse.ok) {
+                    await cache.put(item.url, networkResponse.clone());
+                    const blob = await networkResponse.blob();
+                    return URL.createObjectURL(blob);
+                }
+            } catch (err) {
+                clearTimeout(timeoutId);
+                console.warn(`Fallo/timeout obteniendo ${item.nombre} desde red:`, err);
+            }
+
+            // Último recurso: usar URL directa del servidor
+            return item.url;
+        }
+
+        async function sincronizarCachePlaylist(items) {
+            if (!('caches' in window) || sincronizandoCache || !Array.isArray(items)) return;
+            sincronizandoCache = true;
+
+            try {
+                const cache = await caches.open(CACHE_NAME);
+                const urlsVigentes = new Set(items.map(i => i.url));
+
+                // 1. Limpiar versiones viejas o archivos eliminados de la carpeta de red
+                const keys = await cache.keys();
+                for (const req of keys) {
+                    if (!urlsVigentes.has(req.url)) {
+                        await cache.delete(req);
+                    }
+                }
+
+                // 2. Descargar en segundo plano los archivos que falten en caché
+                for (const item of items) {
+                    const yaExiste = await cache.match(item.url);
+                    if (!yaExiste) {
+                        try {
+                            const resp = await fetch(item.url);
+                            if (resp.ok) {
+                                await cache.put(item.url, resp);
+                                console.log(`Cacheado en segundo plano: ${item.nombre}`);
+                            }
+                        } catch (e) {
+                            console.warn(`No se pudo precachear ${item.nombre}:`, e);
+                        }
+                    }
+                }
+            } finally {
+                sincronizandoCache = false;
+            }
+        }
+
+        async function reproducirSiguiente() {
             limpiarTimersYMedios();
 
             if (!playlist || playlist.length === 0) {
@@ -70,10 +159,22 @@
             }
 
             const item = playlist[indiceActual];
-            console.log(`Reproduciendo [Índice: ${indiceActual}] - Tipo: ${item.tipo} - Archivo: ${item.nombre}`);
-
             indiceActual++;
             reproduciendo = true;
+
+            let yaSalto = false;
+            const saltarUnico = (motivo = '') => {
+                if (!yaSalto) {
+                    yaSalto = true;
+                    if (motivo) console.warn(`Saltando [${item.nombre}]: ${motivo}`);
+                    reproducirSiguiente();
+                }
+            };
+
+            const mediaSrc = await obtenerUrlDesdeCacheORed(item);
+            if (mediaSrc.startsWith('blob:')) {
+                blobUrlActual = mediaSrc;
+            }
 
             if (item.tipo === 'imagen') {
                 videoElement.pause();
@@ -81,68 +182,53 @@
                 videoElement.load();
                 videoElement.classList.add('opacity-0');
 
-                imgElement.onerror = () => {
-                    console.warn(`Error cargando imagen (${item.nombre}), saltando al siguiente.`);
-                    reproducirSiguiente();
-                };
-
-                imgElement.src = item.url;
+                imgElement.onerror = () => saltarUnico('error cargando imagen');
+                imgElement.src = mediaSrc;
                 imgElement.classList.remove('opacity-0');
 
                 const duracionMs = (item.duracion || 8) * 1000;
-                timerActual = setTimeout(() => {
-                    reproducirSiguiente();
-                }, duracionMs);
+                timerActual = setTimeout(() => saltarUnico(), duracionMs);
 
             } else if (item.tipo === 'video') {
                 imgElement.classList.add('opacity-0');
                 imgElement.removeAttribute('src');
 
-                videoElement.onerror = (e) => {
-                    console.warn(`Error en el video (${item.nombre}), saltando al siguiente.`, e);
-                    reproducirSiguiente();
-                };
+                videoElement.onerror = () => saltarUnico('error en elemento <video>');
+                videoElement.onended = () => saltarUnico();
 
-                // Bandera para evitar doble salto si 'ended' y el 'safety' chocan
-                let yaSalto = false;
-                const saltarUnico = () => {
-                    if (!yaSalto) {
-                        yaSalto = true;
-                        reproducirSiguiente();
+                let ultimoTiempo = -1;
+                let ticksSinAvance = 0;
+
+                stallInterval = setInterval(() => {
+                    if (videoElement.ended || videoElement.paused) return;
+
+                    // Si está en buffering (readyState < 3) o currentTime no avanza durante ~6s
+                    if (videoElement.readyState < 3 || Math.abs(videoElement.currentTime - ultimoTiempo) < 0.05) {
+                        ticksSinAvance++;
+                        if (ticksSinAvance >= 6) {
+                            saltarUnico('video congelado o sin avanzar');
+                        }
+                    } else {
+                        ticksSinAvance = 0;
+                        ultimoTiempo = videoElement.currentTime;
                     }
-                };
+                }, 1000);
 
-                videoElement.onended = () => {
-                    console.log(`Video finalizado correctamente: ${item.nombre}`);
-                    saltarUnico();
-                };
-
-                videoElement.src = item.url;
+                videoElement.src = mediaSrc;
                 videoElement.classList.remove('opacity-0');
 
                 const playPromise = videoElement.play();
                 if (playPromise !== undefined) {
-                    playPromise.catch(err => {
-                        console.warn("Error reproduciendo video (autoplay policy o codec):", err);
-                        saltarUnico();
-                    });
+                    playPromise.catch(() => saltarUnico('fallo al iniciar play()'));
                 }
 
-                // SEGURIDAD (WATCHDOG): Si el video dura X segundos, le damos un margen extra de 5 segundos.
-                // Si por alguna razón el navegador se cuelga y no lanza 'onended', este timer forzará el cambio de slide.
-                const duracionEstimadaMs = ((item.duracion && item.duracion > 0 ? item.duracion : 15) + 5) * 1000;
+                const duracionEstimadaMs = ((item.duracion && item.duracion > 0 ? item.duracion : 20) + 10) * 1000;
                 safetyTimeout = setTimeout(() => {
-                    if (!videoElement.paused && videoElement.currentTime > 0) {
-                        // Si el video sigue reproduciéndose después del tiempo estimado, dejamos que siga un poco más o forzamos si se trabó
-                        return;
-                    }
-                    console.warn(`Watchdog: El video ${item.nombre} tardó demasiado o se congeló. Forzando siguiente.`);
-                    saltarUnico();
-                }, Math.max(duracionEstimadaMs, 30000)); // Mínimo 30s de respaldo si no trae duración
+                    saltarUnico('watchdog de tiempo máximo excedido');
+                }, Math.max(duracionEstimadaMs, 35000));
             }
         }
 
-        // CONEXIÓN WEBSOCKET PARA ACTUALIZACIONES EN TIEMPO REAL
         function conectarWebSocket() {
             const wsScheme = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
             const socketUrl = `${wsScheme}${window.location.host}/ws/infopantallas/${pantallaId}/`;
@@ -151,10 +237,11 @@
             socket.onmessage = function (event) {
                 const data = JSON.parse(event.data);
                 if (data.type === 'ACTUALIZAR_PLAYLIST') {
-                    console.log("Nueva playlist recibida por WebSocket:", data.playlist);
-
                     const estabaVacio = (!playlist || playlist.length === 0);
                     playlist = data.playlist;
+
+                    // Sincroniza caché en background sin cortar la reproducción actual
+                    sincronizarCachePlaylist(playlist);
 
                     if (estabaVacio || !reproduciendo) {
                         indiceActual = 0;
@@ -172,6 +259,7 @@
             if (playlist && playlist.length > 0) {
                 indiceActual = 0;
                 reproducirSiguiente();
+                sincronizarCachePlaylist(playlist);
             }
             conectarWebSocket();
         });

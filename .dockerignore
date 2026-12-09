@@ -1,0 +1,60 @@
+# Control de versiones
+.git
+.gitignore
+.gitattributes
+
+# Docker y documentación
+Dockerfile*
+docker-compose*
+.dockerignore
+README.md
+docs/
+
+# Variables de entorno y secretos (se inyectan en runtime con env_file, nunca en el build)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Entornos virtuales y caché de Python
+venv/
+.venv/
+env/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Node / Tailwind / Vite (se instalan o compilan dentro del contenedor, no se copian del host)
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.vite/
+
+# Archivos estáticos compilados y media local
+staticfiles/
+media/
+# Descomenta la siguiente línea si compilas el CSS de Tailwind y los bundles de Vite durante el build de Docker:
+# static/dist/
+
+# Bases de datos locales y logs
+*.sqlite3
+*.sqlite3-journal
+*.log
+logs/
+
+# Editores y sistema operativo
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

@@ -55,18 +55,27 @@ class Pantalla(models.Model):
 
             for archivo in archivos_ordenados:
                 ext = os.path.splitext(archivo)[1].lower()
+                ruta_completa = os.path.join(self.ruta_carpeta, archivo)
+                try:
+                    stat = os.stat(ruta_completa)
+                    version = f"{stat.st_size}-{int(stat.st_mtime)}"
+                except OSError:
+                    version = "0"
+
                 if ext in extensiones_imagenes:
                     playlist.append({
                         'nombre': archivo,
                         'tipo': 'imagen',
-                        'url': f'/infopantallas/media/{self.id}/{archivo}',
+                        'url': f'/infopantallas/media/{self.id}/{archivo}?v={version}',
+                        'version': version,
                         'duracion': 8
                     })
                 elif ext in extensiones_videos:
                     playlist.append({
                         'nombre': archivo,
                         'tipo': 'video',
-                        'url': f'/infopantallas/media/{self.id}/{archivo}',
+                        'url': f'/infopantallas/media/{self.id}/{archivo}?v={version}',
+                        'version': version,
                         'duracion': None
                     })
         except Exception as e:

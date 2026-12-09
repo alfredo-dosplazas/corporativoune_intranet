@@ -1,11 +1,13 @@
 import mimetypes
 import os
+from pathlib import Path
 
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.http import Http404, FileResponse, JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.urls import reverse
+from django.utils.cache import patch_cache_control
 from django.views.generic.edit import CreateView, UpdateView, DeleteView
 from django_filters.views import FilterView
 from django_tables2 import SingleTableMixin
@@ -129,15 +131,20 @@ def show_slides(request, pantalla_id):
 
 @modulo_required('Infopantallas')
 def servir_media_pantalla(request, pantalla_id, filename):
-    """Sirve archivos multimedia validando la ruta de la pantalla correspondiente."""
     pantalla = get_object_or_404(Pantalla, id=pantalla_id, activa=True)
-    filepath = os.path.join(pantalla.ruta_carpeta, filename)
 
-    if not os.path.exists(filepath):
+    base_dir = Path(pantalla.ruta_carpeta).resolve()
+    target_path = (base_dir / filename).resolve()
+
+    # Evita path traversal (../)
+    if base_dir not in target_path.parents or not target_path.is_file():
         raise Http404("Archivo no encontrado")
 
-    mime_type, _ = mimetypes.guess_type(filepath)
-    return FileResponse(open(filepath, 'rb'), content_type=mime_type or 'application/octet-stream')
+    mime_type, _ = mimetypes.guess_type(str(target_path))
+    response = FileResponse(open(target_path, 'rb'), content_type=mime_type or 'application/octet-stream')
+    # Si cambia el archivo, cambiará ?v=version; mientras tanto puede cachearse
+    patch_cache_control(response, public=True, max_age=86400)
+    return response
 
 
 @modulo_required('Infopantallas')

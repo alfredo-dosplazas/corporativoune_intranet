@@ -2,7 +2,7 @@ from contextlib import contextmanager
 import fdb
 from django.conf import settings
 
-FB_CLIENT_PATH = r"C:/Program Files/Firebird/Firebird_2_5/bin/fbclient.dll"
+FB_CLIENT_PATH = settings.FIREBIRD_API_PATH
 fdb.load_api(FB_CLIENT_PATH)
 
 from sqlalchemy import create_engine

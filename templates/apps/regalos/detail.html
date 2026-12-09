@@ -1,0 +1,270 @@
+<c-layouts.app>
+    <c-slot name="header">
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <a href="{% url 'regalos:list' evento.slug %}"
+                   class="btn btn-ghost btn-sm sm:btn-xs btn-square h-8 w-8 sm:h-7 sm:w-7 border border-base-300 bg-base-100 shrink-0"
+                   title="Volver a regalos">
+                    <span class="icon-[tabler--arrow-left] text-sm sm:text-xs"></span>
+                </a>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span class="badge badge-neutral badge-xs font-mono font-bold">
+                            #{{ regalo.numero|stringformat:"03d" }}
+                        </span>
+                        <h1 class="font-bold text-xs sm:text-sm text-base-content truncate">
+                            {{ regalo.nombre }}
+                        </h1>
+                    </div>
+                    <p class="text-[10px] text-base-content/60 truncate">
+                        {{ evento.nombre }}
+                    </p>
+                </div>
+            </div>
+
+            <!-- ACCIONES EN DESKTOP -->
+            <div class="hidden sm:flex items-center gap-1.5 shrink-0">
+                {% if not regalo.canjeado %}
+                    <a href="{% url 'regalos:canjear_regalo' evento.slug %}?regalo_qr={{ regalo.codigo_qr }}"
+                       class="btn btn-success btn-xs gap-1">
+                        <span class="icon-[tabler--qrcode] text-xs"></span>
+                        <span>Canjear</span>
+                    </a>
+                {% endif %}
+                {% if perms.regalos.change_regalo %}
+                    <a href="{% url 'regalos:update' regalo.pk %}"
+                       class="btn btn-primary btn-xs gap-1">
+                        <span class="icon-[tabler--edit] text-xs"></span>
+                        <span>Editar</span>
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </c-slot>
+
+    <!-- CONTENIDO PRINCIPAL (SCROLLABLE EN MÓVIL) -->
+    <div class="flex-1 overflow-y-auto p-3 sm:p-4 pb-24 sm:pb-6">
+        <div class="max-w-4xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+
+            <!-- COLUMNA IZQUIERDA: IMAGEN + RESUMEN DE ESTADO -->
+            <div class="lg:col-span-5 space-y-3">
+                <div class="card bg-base-100 border border-base-200 shadow-2xs overflow-hidden">
+                    <figure class="relative bg-base-200/70 aspect-4/3 flex items-center justify-center">
+                        {% if regalo.imagen %}
+                            <img src="{{ regalo.imagen.url }}"
+                                 alt="{{ regalo.nombre }}"
+                                 class="w-full h-full object-cover"/>
+                        {% else %}
+                            <div class="flex flex-col items-center justify-center text-base-content/35 p-6">
+                                <span class="icon-[tabler--gift] text-5xl mb-1"></span>
+                                <span class="text-xs">Sin imagen del premio</span>
+                            </div>
+                        {% endif %}
+
+                        <!-- BADGES SUPERIORES -->
+                        <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
+                            {% if regalo.canjeado %}
+                                <span class="badge badge-success badge-sm font-semibold shadow-2xs gap-1">
+                                    <span class="icon-[tabler--check] text-xs"></span>
+                                    Canjeado
+                                </span>
+                            {% else %}
+                                <span class="badge badge-warning badge-sm font-semibold shadow-2xs gap-1">
+                                    <span class="icon-[tabler--clock] text-xs"></span>
+                                    Disponible
+                                </span>
+                            {% endif %}
+
+                            {% if regalo.destacado %}
+                                <span class="badge badge-primary badge-sm font-semibold shadow-2xs gap-1">
+                                    <span class="icon-[tabler--star-filled] text-xs"></span>
+                                    Destacado
+                                </span>
+                            {% endif %}
+                        </div>
+                    </figure>
+
+                    <div class="card-body p-3.5 sm:p-4 space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="text-[11px] text-base-content/50 font-mono">
+                                    Boleto #{{ regalo.numero|stringformat:"03d" }}
+                                </div>
+                                <h2 class="font-bold text-sm sm:text-base text-base-content leading-snug">
+                                    {{ regalo.nombre }}
+                                </h2>
+                            </div>
+                        </div>
+
+                        <!-- CATEGORÍA CON COLOR -->
+                        <div class="flex items-center justify-between pt-2 border-t border-base-200 text-xs">
+                            <span class="text-base-content/60">Categoría</span>
+                            {% if regalo.categoria %}
+                                <span class="inline-flex items-center gap-1.5 font-medium text-base-content">
+                                    <span class="size-2.5 rounded-full shrink-0 border border-black/15"
+                                          style="background-color: {{ regalo.categoria.color|default:'#3b82f6' }};"></span>
+                                    {{ regalo.categoria.nombre }}
+                                </span>
+                            {% else %}
+                                <span class="text-base-content/40">Sin categoría</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMNA DERECHA: GANADOR / CANJE + CÓDIGO QR -->
+            <div class="lg:col-span-7 space-y-3">
+
+                <!-- TARJETA DE GANADOR Y CANJE -->
+                <div class="card bg-base-100 border border-base-200 shadow-2xs">
+                    <div class="card-body p-3.5 sm:p-4 space-y-3">
+                        <div class="flex items-center justify-between border-b border-base-200 pb-2">
+                            <div class="flex items-center gap-1.5">
+                                <span class="icon-[tabler--trophy] text-primary text-sm"></span>
+                                <h3 class="font-bold text-xs sm:text-sm text-base-content">
+                                    Estado de Entrega y Ganador
+                                </h3>
+                            </div>
+                            {% if regalo.fecha_canje %}
+                                <span class="text-[11px] text-base-content/60">
+                                    {{ regalo.fecha_canje|date:"d/m/Y H:i" }}
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        {% if regalo.invitado or ganador_nombre or regalo.canjeado %}
+                            <div class="flex items-center gap-3 p-2.5 rounded-lg bg-base-200/60">
+                                {% if regalo.invitado and regalo.invitado.foto %}
+                                    <div class="avatar shrink-0">
+                                        <div class="w-11 h-11 rounded-full ring ring-primary/30 ring-offset-base-100 ring-offset-1 overflow-hidden">
+                                            <img src="{{ regalo.invitado.foto.url }}"
+                                                 alt="{{ ganador_nombre }}"
+                                                 class="object-cover w-full h-full"/>
+                                        </div>
+                                    </div>
+                                {% else %}
+                                    <div class="avatar placeholder shrink-0">
+                                        <div class="w-11 h-11 rounded-full bg-primary text-primary-content flex items-center justify-center font-bold text-xs">
+                                            {{ ganador_nombre|slice:":2"|upper|default:"GN" }}
+                                        </div>
+                                    </div>
+                                {% endif %}
+
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-xs sm:text-sm font-bold text-base-content truncate">
+                                        {% if regalo.invitado %}
+                                            <a href="{% url 'regalos:invitados__detail' regalo.invitado.pk %}"
+                                               class="hover:text-primary hover:underline">
+                                                {{ regalo.invitado.nombre_completo }}
+                                            </a>
+                                        {% else %}
+                                            {{ ganador_nombre|default:"Ganador sin registrar" }}
+                                        {% endif %}
+                                    </div>
+
+                                    {% if regalo.invitado %}
+                                        <div class="text-[11px] text-base-content/60 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                                            {% if regalo.invitado.grupo %}
+                                                <span>{{ regalo.invitado.grupo }}</span>
+                                            {% endif %}
+                                            {% if regalo.invitado.telefono %}
+                                                <span class="font-mono">{{ regalo.invitado.telefono }}</span>
+                                            {% endif %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="p-3 rounded-lg bg-base-200/40 border border-dashed border-base-300 text-xs text-base-content/60 flex items-center gap-2">
+                                <span class="icon-[tabler--user-question] text-base text-base-content/40 shrink-0"></span>
+                                <span>Este premio aún no ha sido canjeado ni vinculado a un invitado.</span>
+                            </div>
+                        {% endif %}
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs pt-1">
+                            <div class="p-2.5 rounded-md border border-base-200">
+                                <div class="text-[10px] uppercase tracking-wider text-base-content/50 font-semibold">
+                                    Canjeado
+                                </div>
+                                <div class="font-semibold text-xs mt-0.5">
+                                    {% if regalo.canjeado %}Sí{% else %}No{% endif %}
+                                </div>
+                            </div>
+
+                            <div class="p-2.5 rounded-md border border-base-200">
+                                <div class="text-[10px] uppercase tracking-wider text-base-content/50 font-semibold">
+                                    Fecha de Canje
+                                </div>
+                                <div class="font-semibold text-xs mt-0.5">
+                                    {% if regalo.fecha_canje %}
+                                        {{ regalo.fecha_canje|date:"d/m/Y · H:i:s" }}
+                                    {% else %}
+                                        <span class="text-base-content/40 font-normal">Pendiente</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if asignacion_sorteo %}
+                            <div class="p-2.5 rounded-md bg-info/10 border border-info/30 text-xs flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="icon-[tabler--dice-5] text-info text-sm shrink-0"></span>
+                                    <span class="truncate">
+                                        Sorteo vigente (#{{ asignacion_sorteo.corrida.numero_corrida }}):
+                                        <strong>{{ asignacion_sorteo.ganador_nombre }}</strong>
+                                    </span>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- TARJETA TÉCNICA / QR -->
+                <div class="card bg-base-100 border border-base-200 shadow-2xs">
+                    <div class="card-body p-3.5 sm:p-4 space-y-2.5">
+                        <div class="flex items-center gap-1.5 border-b border-base-200 pb-2">
+                            <span class="icon-[tabler--qrcode] text-primary text-sm"></span>
+                            <h3 class="font-bold text-xs sm:text-sm text-base-content">
+                                Identificador y Enlace de Canje
+                            </h3>
+                        </div>
+
+                        <div class="space-y-2 text-xs">
+                            <div class="flex items-center justify-between gap-2 p-2 rounded-md bg-base-200/50">
+                                <span class="text-base-content/60 text-[11px]">Código QR</span>
+                                <span class="font-mono text-[11px] font-semibold select-all truncate">
+                                    {{ regalo.codigo_qr }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- BARRA DE ACCIONES FIJA EN MÓVIL -->
+    <div class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-base-100/95 backdrop-blur border-t border-base-200 px-3 py-2 flex items-center gap-2">
+        <a href="{% url 'regalos:list' evento.slug %}"
+           class="btn btn-ghost btn-sm border border-base-300 flex-1 gap-1">
+            <span class="icon-[tabler--list] text-sm"></span>
+            <span>Lista</span>
+        </a>
+        {% if not regalo.canjeado %}
+            <a href="{% url 'regalos:canjear_regalo' evento.slug %}?regalo_qr={{ regalo.codigo_qr }}"
+               class="btn btn-success btn-sm flex-1 gap-1">
+                <span class="icon-[tabler--qrcode] text-sm"></span>
+                <span>Canjear</span>
+            </a>
+        {% endif %}
+        {% if perms.regalos.change_regalo %}
+            <a href="{% url 'regalos:update' regalo.pk %}"
+               class="btn btn-primary btn-sm flex-1 gap-1">
+                <span class="icon-[tabler--edit] text-sm"></span>
+                <span>Editar</span>
+            </a>
+        {% endif %}
+    </div>
+</c-layouts.app>

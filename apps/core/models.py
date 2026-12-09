@@ -187,6 +187,10 @@ class Modulo(models.Model):
     def puede_acceder(self, request, empresa=None) -> bool:
         from apps.core.utils.network import get_client_ip
 
+        user = request.user
+        if user.is_superuser:
+            return True
+
         # 1. Validación por Red / IP
         if self.requiere_ip:
             ip_cliente = get_client_ip(request)
@@ -194,7 +198,6 @@ class Modulo(models.Model):
                 return False
 
         # 2. Validación de Autenticación
-        user = request.user
         if not user.is_authenticated:
             return self.permite_anonimo
 

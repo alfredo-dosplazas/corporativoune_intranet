@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'django_js_reverse',
     'debug_toolbar',
     'tinymce',
+    'django_watchfiles',
 
     'apps.ad',
     'apps.explorador',
@@ -98,6 +99,8 @@ INSTALLED_APPS = [
     'apps.gestor_smb',
 
     'apps.whatsapp',
+
+    'apps.codigos_qr',
 ]
 
 MIDDLEWARE = [
@@ -108,12 +111,10 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    # 'inertia.middleware.InertiaMiddleware',
     'apps.auditoria.middleware.UserAccessLogMiddleware',
     'apps.auditoria.middleware.AuditMiddleware',
     'django_htmx.middleware.HtmxMiddleware',
     "debug_toolbar.middleware.DebugToolbarMiddleware",
-    # 'apps.core.middleware.inertia_share',
 ]
 
 AUTHENTICATION_BACKENDS = [
@@ -256,7 +257,6 @@ STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',
-    BASE_DIR / 'assets',
 ]
 
 COTTON_DIR = 'components'
@@ -271,7 +271,7 @@ LOGIN_REDIRECT_URL = "/"
 
 LOGOUT_REDIRECT_URL = "/"
 
-EMAIL_USE_TLS = True
+EMAIL_USE_TLS = env('EMAIL_USE_TLS', default=True)
 EMAIL_HOST = env('EMAIL_HOST')
 EMAIL_PORT = env('EMAIL_PORT')
 EMAIL_HOST_USER = env('EMAIL_HOST_USER')
@@ -487,13 +487,33 @@ RABBITMQ_USER = os.getenv('RABBITMQ_USER', 'guest')
 RABBITMQ_PASS = os.getenv('RABBITMQ_PASSWORD', 'guest')
 
 CELERY_WORKER_CANCEL_LONG_RUNNING_TASKS_ON_CONNECTION_LOSS = False
+CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', 'amqp://guest:guest@localhost:5672/')
+
+CHANNEL_LAYERS_BACKEND = env(
+    'CHANNEL_LAYERS_BACKEND',
+    default='channels_rabbitmq.core.RabbitmqChannelLayer',
+)
+CHANNEL_LAYERS_HOSTS = [
+    h.strip()
+    for h in env('CHANNEL_LAYERS_HOSTS', default='amqp://guest:guest@localhost:5672/').split(',')
+    if h.strip()
+]
+
+if CHANNEL_LAYERS_BACKEND == 'channels.layers.InMemoryChannelLayer':
+    _channel_layer_config = {}
+elif CHANNEL_LAYERS_BACKEND == 'channels_redis.core.RedisChannelLayer':
+    _channel_layer_config = {
+        'hosts': CHANNEL_LAYERS_HOSTS,
+    }
+else:
+    _channel_layer_config = {
+        'host': CHANNEL_LAYERS_HOSTS,
+    }
 
 CHANNEL_LAYERS = {
     'default': {
-        'BACKEND': 'channels_rabbitmq.core.RabbitmqChannelLayer',
-        'CONFIG': {
-            'host': f'amqp://{RABBITMQ_USER}:{RABBITMQ_PASS}@{RABBITMQ_HOST}:{RABBITMQ_PORT}/',
-        },
+        'BACKEND': CHANNEL_LAYERS_BACKEND,
+        'CONFIG': _channel_layer_config,
     },
 }
 
@@ -507,8 +527,3 @@ ZABBIX_API_URL = env('ZABBIX_API_URL')
 WAHA_API_URL = env('WAHA_API_URL', default='http://localhost:3000')
 WAHA_API_KEY = env('WAHA_API_KEY', default='')
 WAHA_VERIFY_SSL = env('WAHA_VERIFY_SSL', cast=bool, default=True)
-
-if DEBUG:
-    import os
-
-    os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"

@@ -1,0 +1,157 @@
+name: intranet_dev
+
+services:
+  db:
+    image: mysql:8.4
+    container_name: dev_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-intranet_dev}
+      MYSQL_USER: ${MYSQL_USER:-devuser}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-devpass}
+    volumes:
+      - mysql_dev_data:/var/lib/mysql
+    ports:
+      - "0.0.0.0:33061:3306"
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-rootpass}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - app_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: dev_redis
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - app_net
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: dev_mailpit
+    restart: unless-stopped
+    environment:
+      MP_POP3_BIND_ADDR: ":1110"
+      MP_POP3_AUTH: "devuser:devpass"
+    ports:
+      - "0.0.0.0:1025:1025"
+      - "0.0.0.0:1110:1110"
+      - "0.0.0.0:8025:8025"
+    networks:
+      - app_net
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: intranet_dev
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-mysql://${MYSQL_USER:-devuser}:${MYSQL_PASSWORD:-devpass}@db:3306/${MYSQL_DATABASE:-intranet_dev}}
+      INTRANET_DATABASE_URL: ${INTRANET_DATABASE_URL:-mysql://${MYSQL_USER:-devuser}:${MYSQL_PASSWORD:-devpass}@db:3306/${MYSQL_DATABASE:-intranet_dev}}
+      EMAIL_HOST: ${EMAIL_HOST:-mailpit}
+      EMAIL_PORT: ${EMAIL_PORT:-1025}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672//}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/1}
+    ports:
+      - "0.0.0.0:${APP_PORT:-8003}:8003"
+    volumes:
+      - .:/app
+      - /mnt/smb/pantallas_oficinas:/mnt/pantallas_oficinas
+      - /mnt/smb/pantalla1:/mnt/pantalla1
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    command: >
+      sh -c "python manage.py runserver 0.0.0.0:${APP_PORT:-8003}"
+    networks:
+      - app_net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  watcher_pantallas:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: intranet_dev_watcher_pantallas
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-mysql://${MYSQL_USER:-devuser}:${MYSQL_PASSWORD:-devpass}@db:3306/${MYSQL_DATABASE:-intranet_dev}}
+      INTRANET_DATABASE_URL: ${INTRANET_DATABASE_URL:-mysql://${MYSQL_USER:-devuser}:${MYSQL_PASSWORD:-devpass}@db:3306/${MYSQL_DATABASE:-intranet_dev}}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/1}
+    volumes:
+      - .:/app
+      - /mnt/smb/pantallas_oficinas:/mnt/pantallas_oficinas
+      - /mnt/smb/pantalla1:/mnt/pantalla1
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "python -u manage.py monitorear_carpetas_pantallas"
+    networks:
+      - app_net
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: intranet_dev_celery_worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-mysql://${MYSQL_USER:-devuser}:${MYSQL_PASSWORD:-devpass}@db:3306/${MYSQL_DATABASE:-intranet_dev}}
+      INTRANET_DATABASE_URL: ${INTRANET_DATABASE_URL:-mysql://${MYSQL_USER:-devuser}:${MYSQL_PASSWORD:-devpass}@db:3306/${MYSQL_DATABASE:-intranet_dev}}
+      EMAIL_HOST: ${EMAIL_HOST:-mailpit}
+      EMAIL_PORT: ${EMAIL_PORT:-1025}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672//}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      FIREBIRD_API_PATH: /usr/lib/x86_64-linux-gnu/libfbclient.so
+    volumes:
+      - .:/app
+      - /mnt/smb/pantallas_oficinas:/mnt/pantallas_oficinas
+      - /mnt/smb/pantalla1:/mnt/pantalla1
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_started
+    command: >
+      celery -A intranet worker
+      -n intranet_worker@%h
+      -Q intranet_beat,intranet_default
+      --concurrency=2
+      -l info
+    networks:
+      - app_net
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+
+volumes:
+  mysql_dev_data:
+  rabbitmq_dev_data:
+networks:
+  app_net:
+    driver: bridge

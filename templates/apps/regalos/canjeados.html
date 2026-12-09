@@ -1,6 +1,8 @@
+{% load static %}
+
 <c-layouts.base>
     <!-- CDN CANVAS-CONFETTI -->
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="{% static 'js/vendor/canvas-confetti.browser.min.js' %}"></script>
 
     <!-- ESTILOS Y EFECTOS CINEMÁTICOS AWWWARDS -->
     <style>
@@ -17,17 +19,17 @@
 
         @keyframes highlightRow {
             0% {
-                background-color: rgba(245, 158, 11, 0.25);
-                transform: scale(1.01);
+                background-color: rgba(245, 158, 11, 0.28);
+                box-shadow: 0 0 28px rgba(245, 158, 11, 0.22);
             }
             100% {
                 background-color: transparent;
-                transform: scale(1);
+                box-shadow: none;
             }
         }
 
         .animate-new-row {
-            animation: highlightRow 2.5s ease-out forwards;
+            animation: highlightRow 2.8s ease-out forwards;
         }
 
         .animate-aurora-1 {
@@ -48,7 +50,7 @@
     </style>
 
     <!-- PANTALLA COMPLETA DARK MODE PROFUNDO (#050507) -->
-    <div class="min-h-screen w-full bg-[#050507] text-white flex flex-col justify-between select-none font-sans relative overflow-x-hidden p-6 md:p-10">
+    <div class="min-h-screen w-full bg-[#050507] text-white flex flex-col justify-between select-none font-sans relative overflow-x-hidden p-4 sm:p-6 md:p-10">
 
         <!-- CAPAS DE AMBIENTE Y LUCES EN MALLA -->
         <div class="absolute inset-0 pointer-events-none overflow-hidden">
@@ -62,25 +64,29 @@
         <div class="relative z-20 max-w-6xl mx-auto w-full flex-1 flex flex-col">
 
             <!-- ENCABEZADO CON SELECTOR DE HISTORIAL DE CORRIDAS -->
-            <header class="flex flex-col lg:flex-row justify-between items-center mb-8 gap-4 glass-panel-luxury p-6 rounded-2xl">
-                <div class="flex items-center space-x-4">
-                    <div class="w-12 h-12 rounded-2xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-center text-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.2)]">
+            <header class="flex flex-col lg:flex-row justify-between items-stretch lg:items-center mb-6 md:mb-8 gap-4 glass-panel-luxury p-4 sm:p-6 rounded-2xl">
+                <div class="flex items-center gap-3 sm:gap-4 min-w-0">
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-2xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-center text-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.2)]">
                         <svg class="w-6 h-6 stroke-[1.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                   d="M9 12.75L11.25 15 15 9.75M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z"/>
                         </svg>
                     </div>
-                    <div>
-                        <h1 class="text-2xl md:text-3xl font-black uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-white via-zinc-100 to-zinc-400">
+                    <div class="min-w-0">
+                        <h1 class="text-xl sm:text-2xl md:text-3xl font-black uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-white via-zinc-100 to-zinc-400 truncate">
                             Historial de Sorteos y Asignaciones
                         </h1>
-                        <p class="text-xs text-zinc-400 mt-1 font-light tracking-wide">
-                            Visualizando resultados de <strong
-                                class="text-amber-400 font-semibold">{{ evento.nombre }}</strong>
+                        <p class="text-xs text-zinc-400 mt-1 font-light tracking-wide flex flex-wrap items-center gap-1.5">
+                            <span>Visualizando resultados de <strong
+                                    class="text-amber-400 font-semibold">{{ evento.nombre }}</strong></span>
                             {% if corrida_activa %}
-                                <span class="ml-2 px-2 py-0.5 rounded bg-amber-400/10 text-amber-300 font-mono text-[10px] border border-amber-400/30">
+                                <span class="px-2 py-0.5 rounded bg-amber-400/10 text-amber-300 font-mono text-[10px] border border-amber-400/30">
                                     Corrida #{{ corrida_activa.numero_corrida }} {% if corrida_activa.es_actual %}
                                     (Vigente){% else %}(Histórica){% endif %}
+                                </span>
+                            {% else %}
+                                <span class="px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 font-mono text-[10px] border border-sky-500/30">
+                                    Canjes Directos
                                 </span>
                             {% endif %}
                         </p>
@@ -88,12 +94,12 @@
                 </div>
 
                 <!-- CONTROLES Y SELECTOR DE REMEZCLAS -->
-                <div class="flex items-center gap-3 flex-wrap justify-end">
+                <div class="flex items-center gap-2 sm:gap-3 flex-wrap justify-start lg:justify-end">
                     {% if corridas %}
-                        <div class="flex items-center gap-2 bg-zinc-900/80 px-3 py-2 rounded-xl border border-white/[0.08]">
-                            <span class="text-[10px] font-mono text-zinc-400 uppercase">Versión:</span>
+                        <div class="flex items-center gap-2 bg-zinc-900/80 px-3 py-2 rounded-xl border border-white/[0.08] w-full sm:w-auto">
+                            <span class="text-[10px] font-mono text-zinc-400 uppercase shrink-0">Versión:</span>
                             <select onchange="cambiarCorrida(this.value)"
-                                    class="bg-transparent text-amber-400 font-mono text-xs font-bold outline-none cursor-pointer">
+                                    class="bg-transparent text-amber-400 font-mono text-xs font-bold outline-none cursor-pointer w-full sm:w-auto truncate">
                                 {% for c in corridas %}
                                     <option value="{{ c.id }}"
                                             {% if corrida_activa and corrida_activa.id == c.id %}selected{% endif %}
@@ -106,30 +112,72 @@
                         </div>
                     {% endif %}
 
-                    <!-- ENLACE PARA REGRESAR A LA CONSOLA -->
                     <a href="{% url 'regalos:sorteo_masivo' evento.slug %}"
-                       class="px-4 py-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-amber-400 font-bold text-xs uppercase tracking-[0.2em] border border-amber-500/30 shadow-lg transition-all flex items-center gap-2">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                       class="flex-1 sm:flex-initial justify-center px-4 py-2.5 sm:py-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-amber-400 font-bold text-xs uppercase tracking-[0.15em] sm:tracking-[0.2em] border border-amber-500/30 shadow-lg transition-all flex items-center gap-2">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                   d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                         </svg>
                         Sorteo
                     </a>
 
-                    <!-- BOTÓN DE IMPRESIÓN -->
                     <a id="btn-imprimir-pdf" target="_blank" href="#"
-                       class="px-4 py-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 font-bold text-xs uppercase tracking-[0.2em] border border-white/[0.08] shadow-lg transition-all flex items-center gap-2">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                       class="flex-1 sm:flex-initial justify-center px-4 py-2.5 sm:py-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 font-bold text-xs uppercase tracking-[0.15em] sm:tracking-[0.2em] border border-white/[0.08] shadow-lg transition-all flex items-center gap-2">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"
                                   d="M6.725 14.406v2.481c0 .684.556 1.24 1.24 1.24h8.07c.684 0 1.24-.556 1.24-1.24v-2.481M6.725 10.457H4.244c-.684 0-1.24.556-1.24 1.24v3.722c0 .684.556 1.24 1.24 1.24h2.481M17.275 10.457h2.481c.684 0 1.24.556 1.24 1.24v3.722c0 .684-.556 1.24-1.24 1.24h-2.481M17.275 10.457V6.735c0-.684-.556-1.24-1.24-1.24H7.965c-.684 0-1.24.556-1.24 1.24v3.722M17.275 10.457H6.725"/>
                         </svg>
-                        Imprimir Reporte PDF
+                        Imprimir PDF
                     </a>
                 </div>
             </header>
 
-            <!-- TABLA DE GANADORES -->
-            <div class="overflow-x-auto glass-panel-luxury rounded-2xl border border-white/[0.08] shadow-2xl">
+            <!-- VISTA MÓVIL: TARJETAS APILADAS (< md) -->
+            <div id="mobile-lista" class="md:hidden space-y-3">
+                {% for regalo in regalo_list %}
+                    <article data-regalo-id="{{ regalo.id|default:'' }}"
+                             data-numero="{{ regalo.numero }}"
+                             class="glass-panel-luxury rounded-2xl p-4 border {% if regalo.destacado %}border-amber-400/40 bg-amber-500/[0.04]{% else %}border-white/[0.08]{% endif %} space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="px-2.5 py-1 rounded-lg bg-amber-400/10 border border-amber-400/30 text-amber-300 font-mono font-bold text-xs">
+                                #{{ regalo.numero|stringformat:"03d" }}
+                            </span>
+                            <span class="text-[11px] font-mono text-zinc-400">
+                                {{ regalo.fecha_canje|date:"d/m/Y H:i"|default:"—" }}
+                            </span>
+                        </div>
+
+                        <div class="flex items-start justify-between gap-2">
+                            <h2 class="font-bold text-white text-base leading-snug">
+                                {{ regalo.nombre }}
+                            </h2>
+                            {% if regalo.destacado %}
+                                <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-bold uppercase font-mono">
+                                    ★ Destacado
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <div class="pt-1">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-medium text-xs max-w-full truncate">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"
+                                          d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
+                                </svg>
+                                <span class="truncate">{{ regalo.ganador_nombre|default:"Sin Nombre" }}</span>
+                            </span>
+                        </div>
+                    </article>
+                {% empty %}
+                    <div id="vacio-movil"
+                         class="glass-panel-luxury rounded-2xl text-center py-14 px-4 text-zinc-500 italic font-mono text-xs tracking-widest uppercase">
+                        No hay registros de asignaciones para esta versión.
+                    </div>
+                {% endfor %}
+            </div>
+
+            <!-- VISTA ESCRITORIO: TABLA DE GANADORES (>= md) -->
+            <div class="hidden md:block overflow-x-auto glass-panel-luxury rounded-2xl border border-white/[0.08] shadow-2xl">
                 <table class="w-full text-left border-collapse" id="ganadores-table">
                     <thead>
                     <tr class="border-b border-white/[0.08] text-[11px] font-mono text-zinc-400 uppercase tracking-[0.2em] bg-white/[0.02]">
@@ -141,21 +189,25 @@
                     </thead>
                     <tbody id="tabla-body" class="divide-y divide-white/[0.04] text-sm">
                     {% for regalo in regalo_list %}
-                        <tr class="hover:bg-white/[0.02] transition-colors {% if regalo.destacado %}bg-amber-500/[0.03]{% endif %}">
+                        <tr data-regalo-id="{{ regalo.id|default:'' }}"
+                            data-numero="{{ regalo.numero }}"
+                            class="hover:bg-white/[0.02] transition-colors {% if regalo.destacado %}bg-amber-500/[0.03]{% endif %}">
                             <td class="py-4 px-6 text-center font-mono">
                                 <span class="px-3 py-1 rounded-lg bg-amber-400/10 border border-amber-400/30 text-amber-300 font-bold text-xs tracking-wider">
                                     #{{ regalo.numero|stringformat:"03d" }}
                                 </span>
                             </td>
-                            <td class="py-4 px-6 font-bold text-white tracking-tight flex items-center gap-3">
-                                <span>{{ regalo.nombre }}</span>
-                                {% if regalo.destacado %}
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-bold uppercase tracking-widest font-mono shadow-[0_0_10px_rgba(245,158,11,0.2)]">
-                                        <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path
-                                                d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                                        Destacado
-                                    </span>
-                                {% endif %}
+                            <td class="py-4 px-6 font-bold text-white tracking-tight">
+                                <div class="flex items-center gap-3">
+                                    <span>{{ regalo.nombre }}</span>
+                                    {% if regalo.destacado %}
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-bold uppercase tracking-widest font-mono shadow-[0_0_10px_rgba(245,158,11,0.2)]">
+                                            <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path
+                                                    d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                                            Destacado
+                                        </span>
+                                    {% endif %}
+                                </div>
                             </td>
                             <td class="py-4 px-6">
                                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-medium text-xs">
@@ -166,7 +218,7 @@
                                 </span>
                             </td>
                             <td class="py-4 px-6 text-right text-xs text-zinc-400 font-mono">
-                                {{ regalo.fecha_canje|date:"d/m/Y H:i" }}
+                                {{ regalo.fecha_canje|date:"d/m/Y H:i"|default:"—" }}
                             </td>
                         </tr>
                     {% empty %}
@@ -191,7 +243,7 @@
         </div>
 
         <!-- FOOTER -->
-        <footer class="relative z-20 w-full max-w-6xl mx-auto mt-10 pt-6 border-t border-white/[0.08] flex items-center justify-between text-zinc-500 text-[11px] font-mono">
+        <footer class="relative z-20 w-full max-w-6xl mx-auto mt-8 md:mt-10 pt-6 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2 text-zinc-500 text-[11px] font-mono">
             <div class="flex items-center space-x-2">
                 <span class="inline-block w-1.5 h-1.5 rounded-full bg-zinc-600"></span>
                 <span>CORPORATIVO UNE © AUDITORÍA DE SORTEOS</span>
@@ -215,11 +267,10 @@
             if (corridaId && btnPdf) {
                 btnPdf.href = `${baseUrlPdf}?corrida=${corridaId}`;
             } else if (btnPdf) {
-                btnPdf.href = baseUrlPdf; // Apuntará a la vigente por defecto
+                btnPdf.href = baseUrlPdf;
             }
         }
 
-        // Ejecutar al cargar la página para sincronizar el href
         document.addEventListener("DOMContentLoaded", actualizarUrlImpresion);
 
         function cambiarCorrida(corridaId) {
@@ -228,7 +279,172 @@
             window.location.href = url.toString();
         }
 
-        // WebSocket para actualización automática en tiempo real sobre la corrida vigente
+        function escapeHtml(value) {
+            return String(value ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function formatFolio(num) {
+            const parsed = parseInt(num, 10);
+            if (!Number.isNaN(parsed)) {
+                return `#${String(parsed).padStart(3, "0")}`;
+            }
+            return `#${escapeHtml(num || "000")}`;
+        }
+
+        function formatFechaActual(rawFecha) {
+            if (rawFecha) return escapeHtml(rawFecha);
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, "0");
+            return `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        }
+
+        function buildDesktopRowHtml(item) {
+            const badgeDestacado = item.destacado
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-bold uppercase tracking-widest font-mono shadow-[0_0_10px_rgba(245,158,11,0.2)]">
+                        <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                        Destacado
+                   </span>`
+                : "";
+
+            return `
+                <td class="py-4 px-6 text-center font-mono">
+                    <span class="px-3 py-1 rounded-lg bg-amber-400/10 border border-amber-400/30 text-amber-300 font-bold text-xs tracking-wider">
+                        ${formatFolio(item.numero)}
+                    </span>
+                </td>
+                <td class="py-4 px-6 font-bold text-white tracking-tight">
+                    <div class="flex items-center gap-3">
+                        <span>${escapeHtml(item.nombre)}</span>
+                        ${badgeDestacado}
+                    </div>
+                </td>
+                <td class="py-4 px-6">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-medium text-xs">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+                        ${escapeHtml(item.ganador_nombre || "Sin Nombre")}
+                    </span>
+                </td>
+                <td class="py-4 px-6 text-right text-xs text-zinc-400 font-mono">
+                    ${formatFechaActual(item.fecha_canje)}
+                </td>
+            `;
+        }
+
+        function buildMobileCardHtml(item) {
+            const badgeDestacado = item.destacado
+                ? `<span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-bold uppercase font-mono">★ Destacado</span>`
+                : "";
+
+            return `
+                <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-1 rounded-lg bg-amber-400/10 border border-amber-400/30 text-amber-300 font-mono font-bold text-xs">
+                        ${formatFolio(item.numero)}
+                    </span>
+                    <span class="text-[11px] font-mono text-zinc-400">
+                        ${formatFechaActual(item.fecha_canje)}
+                    </span>
+                </div>
+                <div class="flex items-start justify-between gap-2">
+                    <h2 class="font-bold text-white text-base leading-snug">
+                        ${escapeHtml(item.nombre)}
+                    </h2>
+                    ${badgeDestacado}
+                </div>
+                <div class="pt-1">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-medium text-xs max-w-full truncate">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+                        <span class="truncate">${escapeHtml(item.ganador_nombre || "Sin Nombre")}</span>
+                    </span>
+                </div>
+            `;
+        }
+
+        function normalizarPayloadGanador(data) {
+            const payload = data.ultimo_ganador || data.ganador_data || data.data || data;
+            const ganadorRaw =
+                payload.ganador ??
+                payload.ganador_nombre ??
+                payload.invitado_nombre ??
+                payload.nombre_completo ??
+                (typeof payload.invitado === "string" ? payload.invitado : payload.invitado?.nombre_completo) ??
+                "";
+
+            const ganadorLimpio = String(ganadorRaw).trim();
+
+            return {
+                id: payload.regalo_id ?? payload.id ?? "",
+                numero: payload.numero ?? payload.folio ?? payload.numero_regalo ?? 0,
+                nombre: payload.premio ?? payload.regalo ?? payload.nombre ?? payload.nombre_regalo ?? "Premio",
+                ganador_nombre: ganadorLimpio || "Sin Nombre",
+                destacado: Boolean(payload.destacado),
+                fecha_canje: payload.fecha_canje ?? payload.fecha ?? null,
+            };
+        }
+
+        function triggerHighlight(el) {
+            if (!el) return;
+            el.classList.remove("animate-new-row");
+            void el.offsetWidth;
+            el.classList.add("animate-new-row");
+        }
+
+        function agregarOActualizarGanador(rawData) {
+            const item = normalizarPayloadGanador(rawData);
+
+            document.getElementById("fila-vacia")?.remove();
+            document.getElementById("vacio-movil")?.remove();
+
+            const tbody = document.getElementById("tabla-body");
+            const mobileLista = document.getElementById("mobile-lista");
+
+            const selectorId = item.id !== "" ? `[data-regalo-id="${CSS.escape(String(item.id))}"]` : null;
+            const selectorNum = `[data-numero="${CSS.escape(String(item.numero))}"]`;
+
+            let targetRow = (selectorId && tbody?.querySelector(selectorId)) || tbody?.querySelector(selectorNum);
+            let targetCard = (selectorId && mobileLista?.querySelector(selectorId)) || mobileLista?.querySelector(selectorNum);
+
+            if (targetRow) {
+                targetRow.className = `hover:bg-white/[0.02] transition-colors ${item.destacado ? "bg-amber-500/[0.03]" : ""}`;
+                targetRow.innerHTML = buildDesktopRowHtml(item);
+                tbody.prepend(targetRow);
+            } else if (tbody) {
+                targetRow = document.createElement("tr");
+                targetRow.setAttribute("data-regalo-id", String(item.id));
+                targetRow.setAttribute("data-numero", String(item.numero));
+                targetRow.className = `hover:bg-white/[0.02] transition-colors ${item.destacado ? "bg-amber-500/[0.03]" : ""}`;
+                targetRow.innerHTML = buildDesktopRowHtml(item);
+                tbody.prepend(targetRow);
+            }
+
+            if (targetCard) {
+                targetCard.className = `glass-panel-luxury rounded-2xl p-4 border ${item.destacado ? "border-amber-400/40 bg-amber-500/[0.04]" : "border-white/[0.08]"} space-y-2.5`;
+                targetCard.innerHTML = buildMobileCardHtml(item);
+                mobileLista.prepend(targetCard);
+            } else if (mobileLista) {
+                targetCard = document.createElement("article");
+                targetCard.setAttribute("data-regalo-id", String(item.id));
+                targetCard.setAttribute("data-numero", String(item.numero));
+                targetCard.className = `glass-panel-luxury rounded-2xl p-4 border ${item.destacado ? "border-amber-400/40 bg-amber-500/[0.04]" : "border-white/[0.08]"} space-y-2.5`;
+                targetCard.innerHTML = buildMobileCardHtml(item);
+                mobileLista.prepend(targetCard);
+            }
+
+            const isMobile = window.matchMedia("(max-width: 767px)").matches;
+            const focusEl = isMobile ? targetCard : targetRow;
+
+            triggerHighlight(targetRow);
+            triggerHighlight(targetCard);
+
+            if (focusEl) {
+                focusEl.scrollIntoView({behavior: "smooth", block: "center"});
+            }
+        }
+
+        // WebSocket sin recargar la página
         const eventoSlug = "{{ evento.slug }}";
         const wsScheme = window.location.protocol === "https:" ? "wss" : "ws";
         const pantallaSocket = new WebSocket(`${wsScheme}://${window.location.host}/ws/regalos/pantalla/${eventoSlug}/`);
@@ -239,7 +455,7 @@
             if (data.type === "NUEVO_GANADOR" || data.type === "notificar_nuevo_ganador") {
                 const urlParams = new URLSearchParams(window.location.search);
                 if (!urlParams.has('corrida')) {
-                    window.location.reload();
+                    agregarOActualizarGanador(data);
                 }
             }
         };

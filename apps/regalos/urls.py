@@ -39,7 +39,7 @@ urlpatterns = [
     path('exportar/<slug:evento_slug>/', views.RegalosExportarExcelView.as_view(), name='export'),
     path('pdf/<slug:evento_slug>/', views.RegaloPDFView.as_view(), name='pdf'),
 
-    path('detalle/<int:pk>/', views.RegaloListView.as_view(), name='detail'),
+    path('detalle/<int:pk>/', views.RegaloDetailView.as_view(), name='detail'),
     path('editar/<int:pk>/', views.RegaloUpdateView.as_view(), name='update'),
     path('eliminar/<int:pk>/', views.RegaloDeleteView.as_view(), name='delete'),
 
@@ -57,6 +57,7 @@ urlpatterns = [
     # =========================================================================
     path('pantalla/<slug:evento_slug>/', views.RegaloPantallaView.as_view(), name='pantalla_gigante'),
     path('todos-pantalla/<slug:evento_slug>/', views.AllRegaloPantallaView.as_view(), name='all_pantalla_gigante'),
+    path('acceso-pantalla/<slug:evento_slug>/', views.AccesoQrPantallaView.as_view(), name='acceso_qr_pantalla'),
 
     # =========================================================================
     # 6. Endpoints API / Acciones internas

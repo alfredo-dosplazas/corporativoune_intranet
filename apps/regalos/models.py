@@ -127,6 +127,14 @@ class Regalo(models.Model):
         help_text="Si está activo, se mostrará con un diseño especial al canjearse."
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._nombre_original = self.nombre
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        self._nombre_original = self.nombre
+
     class Meta:
         unique_together = ('evento', 'numero')
 
